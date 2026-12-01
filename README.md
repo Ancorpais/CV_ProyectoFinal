@@ -25,7 +25,7 @@ Usamos uv desde la raíz del proyecto. El siguiente comando prepara Python 3.11.
 uv sync --locked
 ```
 
-En Windows x64 usamos PyTorch 2.12.1 y torchvision 0.27.1 con CUDA 13.2, las compilaciones del entrenamiento original. En Linux instalamos las compilaciones de CPU que utiliza el Space. La demo hace la inferencia en CPU en ambas plataformas. [Índices de PyTorch con uv](https://docs.astral.sh/uv/guides/integration/pytorch/)
+En Windows x64 usamos PyTorch 2.12.1 y torchvision 0.27.1 con CUDA 13.2, las compilaciones del entrenamiento original. En Linux instalamos las compilaciones de CPU. La demo local hace la inferencia en CPU en ambas plataformas. En el Space ejecutamos el modelo exportado dentro del navegador. [Índices de PyTorch con uv](https://docs.astral.sh/uv/guides/integration/pytorch/)
 
 Para explorar las salidas guardadas abrimos JupyterLab. Para usar la celda **«Probamos otra fotografía sin repetir el entrenamiento»** en una copia de GitHub, descargamos primero los pesos como indicamos en [Probar el modelo en local](#probar-el-modelo-en-local).
 
@@ -60,9 +60,21 @@ uv run --locked python space/app.py
 
 Abrimos la dirección local que muestra Gradio. Podemos probar la primera fotografía con el umbral elegido y después moverlo para observar qué cajas aparecen o desaparecen.
 
+## Reproducir la versión del Space
+
+En el Space público usamos Gradio Lite. El navegador descarga el detector y procesa allí la fotografía. Para reproducir esta versión partimos de `space/modelo.pt`, comprobamos su huella y exportamos los pesos en precisión de 32 bits con la supresión de cajas repetidas que usamos al predecir. Usamos el grupo de dependencias `exportacion` del proyecto. [Exportación del detector](exportar_modelo_web.py) · [Interfaz de Gradio Lite](space/app_navegador.py)
+
+```console
+uv run --locked --group exportacion python exportar_modelo_web.py
+uv run --locked python space/preparar_lite.py
+uv run --locked python -m http.server 8000 --bind 127.0.0.1 --directory space/sitio
+```
+
+Abrimos `http://127.0.0.1:8000`. La preparación verifica la distribución de Gradio Lite 5.45.0 y fija las dependencias que necesita su versión de Python en el navegador. El botón **Detectar fuego y humo** vuelve a calcular las cajas para el umbral seleccionado. [Preparación de la página](space/preparar_lite.py) · [Gradio Lite](https://huggingface.co/blog/gradio-lite)
+
 ## Código y pesos del modelo
 
-Preparamos el notebook, los módulos, el manifiesto `pyproject.toml`, el bloqueo `uv.lock` y los resultados para GitHub. Para el Space de Gradio usamos el contenido de `space/`, incluidos los pesos. Su `requirements.txt` localiza las ruedas oficiales de torch y torchvision y carga las versiones de inferencia exportadas desde el bloqueo. Cuando cambiamos las dependencias, actualizamos el bloqueo y regeneramos esa exportación desde la raíz.
+En GitHub incluimos el notebook ejecutado, los módulos, `pyproject.toml`, `uv.lock`, los resultados y el código de las dos interfaces. En Hugging Face guardamos los pesos de PyTorch y su exportación ONNX. Para la aplicación Python también conservamos en `space/requirements-uv.txt` las versiones de inferencia exportadas del bloqueo, que actualizamos desde la raíz cuando cambian las dependencias.
 
 ```console
 uv lock

@@ -9,7 +9,6 @@ os.environ.setdefault("GRADIO_ANALYTICS_ENABLED", "False")
 
 import gradio as gr
 from PIL import Image, ImageDraw, ImageFont, ImageOps
-from ultralytics import YOLO
 
 
 CARPETA = Path(__file__).resolve().parent
@@ -26,6 +25,8 @@ def configuracion():
 @lru_cache(maxsize=1)
 def cargar_modelo():
     # Cargamos una única copia de los pesos para todas las consultas de la página.
+    from ultralytics import YOLO
+
     modelo = YOLO(str(CARPETA / "modelo.pt"))
     assert tuple(modelo.names.values()) == CLASES
     return modelo
@@ -67,6 +68,11 @@ def detectar(imagen, umbral):
                                         device="cpu", verbose=False)[0]
     cajas = resultado.boxes.cpu()
     predicciones = zip(cajas.cls.int().tolist(), cajas.conf.tolist(), *cajas.xyxyn.numpy().T)
+    return presentar(original, predicciones, umbral)
+
+
+def presentar(original, predicciones, umbral):
+    # Mostramos los mismos colores, coordenadas y recuentos en la aplicación local y en el navegador.
     salida, filas = marcar(original, predicciones)
     fuegos = sum(fila[0] == "fuego" for fila in filas)
     palabra = "detección" if len(filas) == 1 else "detecciones"

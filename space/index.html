@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Detección de fuego y humo con YOLO11</title>
+    <link rel="stylesheet" href="./gradio-lite/lite.css">
+    <script type="module" src="./gradio-lite/lite.js"></script>
+    <style>
+        html { background: #fafaf9; color-scheme: light; }
+        body { margin: 0 auto; max-width: 1160px; font-family: "Source Sans 3", Arial, sans-serif; }
+        gradio-lite { display: block; min-height: 610px; }
+    </style>
+</head>
+<body>
+    <noscript>Activa JavaScript para probar el detector en tu navegador.</noscript>
+    <gradio-lite theme="light" eager>
+        <gradio-file name="app_navegador.py" url="./app_navegador.py" entrypoint></gradio-file>
+        <gradio-file name="app.py" url="./app.py"></gradio-file>
+        <gradio-file name="config.json" url="./config.json"></gradio-file>
+        <gradio-file name="ejemplo_1.jpg" url="./ejemplos/ejemplo_1.jpg"></gradio-file>
+        <gradio-file name="ejemplo_2.jpg" url="./ejemplos/ejemplo_2.jpg"></gradio-file>
+        <gradio-file name="modelo.onnx" url="./modelo.onnx"></gradio-file>
+    </gradio-lite>
+    <script>
+        // Resolvemos las rutas desde la página para poder abrirlas dentro del proceso de Gradio Lite.
+        for (const archivo of document.querySelectorAll("gradio-file[url]")) {
+            archivo.setAttribute("url", new URL(archivo.getAttribute("url"), document.baseURI).href);
+        }
+    </script>
+</body>
+</html>

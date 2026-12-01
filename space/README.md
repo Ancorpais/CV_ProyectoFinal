@@ -3,10 +3,8 @@ title: Detección de fuego y humo
 emoji: 🔥
 colorFrom: yellow
 colorTo: blue
-sdk: gradio
-sdk_version: 6.32.0
-python_version: "3.11"
-app_file: app.py
+sdk: static
+app_file: index.html
 pinned: false
 short_description: Proyecto final de la asignatura CV del máster de IA Avanzada
 ---
@@ -17,9 +15,13 @@ Subimos una fotografía o elegimos uno de los ejemplos. YOLO11n devuelve una caj
 
 ## Modelo
 
-Entrenamos YOLO11n a partir de los pesos COCO y ajustamos dos clases, fuego y humo. Reservamos grupos completos de escenas para test. En `config.json` guardamos el umbral, la resolución, el número de imágenes de prueba, la mAP50–95 y la huella SHA-256 de los pesos. Ejecutamos la inferencia en CPU.
+Entrenamos YOLO11n a partir de los pesos COCO y ajustamos dos clases, fuego y humo. Reservamos grupos completos de escenas para test. En `config.json` guardamos el umbral, la resolución, el número de imágenes de prueba, la mAP50–95 y la huella SHA-256 de los pesos.
 
-Desde la raíz del proyecto completo abrimos esta demo con `uv run --locked python space/app.py`. Para el Space exportamos las dependencias de inferencia de `uv.lock` a `requirements-uv.txt`, que se carga desde `requirements.txt`.
+En el Space usamos Gradio Lite y ejecutamos en el navegador la exportación ONNX de los pesos entrenados. La primera visita descarga la interfaz y el modelo. Podemos elegir uno de los dos ejemplos, subir una foto y ajustar la confianza mínima. [Gradio Lite](https://huggingface.co/blog/gradio-lite) · [Pesos PyTorch](https://huggingface.co/spaces/Ancorpais/CV_ProyectoFinal/blob/main/modelo.pt) · [Exportación ONNX](https://huggingface.co/spaces/Ancorpais/CV_ProyectoFinal/blob/main/modelo.onnx)
+
+Desde la raíz de la copia de GitHub podemos abrir la versión de escritorio con `uv run --locked python space/app.py` después de descargar `modelo.pt`. En el README del proyecto explicamos cómo reproducir también la exportación y la página del navegador. [Instrucciones del proyecto](https://github.com/Ancorpais/CV_ProyectoFinal#probar-el-modelo-en-local)
+
+Servimos desde este repositorio los archivos estáticos que genera `preparar_lite.py`. Incluimos la distribución de Gradio Lite 5.45.0 con su licencia y fijamos cuatro dependencias al arrancar su entorno de navegador. [Licencia de Gradio Lite](https://huggingface.co/spaces/Ancorpais/CV_ProyectoFinal/blob/main/gradio-lite/LICENSE)
 
 Usamos esta demostración para examinar fotografías individuales. Podemos obtener falsas alarmas y omitir objetos pequeños. El conjunto de prueba carece de una medición continua por incidente o por hora de vigilancia. En el proyecto guardamos los recuentos por clase en `resultados/metricas_umbral_fijo.csv`.
 
