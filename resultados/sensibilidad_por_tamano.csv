@@ -1,0 +1,5 @@
+Clase,Tamaño,Objetos,Aciertos,Sensibilidad
+fuego,Menos del 1 %,0,0,
+fuego,1 % o más,51,15,0.29411764705882354
+humo,Menos del 1 %,156,49,0.3141025641025641
+humo,1 % o más,11,5,0.45454545454545453

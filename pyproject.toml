@@ -1,0 +1,52 @@
+[project]
+name = "deteccion-fuego-humo"
+version = "1.0.0"
+description = "Detección de fuego y humo con YOLO11 y Gradio"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "gradio==6.32.0",
+    "numpy==2.4.4",
+    "opencv-python==5.0.0.93",
+    "pillow==12.2.0",
+    "torch==2.12.1",
+    "torchvision==0.27.1",
+    "ultralytics==8.4.117",
+]
+
+[dependency-groups]
+entreno = [
+    "ipykernel==7.3.0",
+    "jupyterlab==4.6.3",
+    "matplotlib==3.11.1",
+    "nbconvert==7.17.1",
+    "nbformat==5.11.0",
+    "optuna==4.9.0",
+    "pandas==2.3.3",
+    "pyyaml==6.0.3",
+    "scipy==1.17.1",
+]
+
+[tool.uv]
+package = false
+default-groups = ["entreno"]
+
+# Reproducimos el entrenamiento en Windows x64 y la inferencia en CPU del Space en Linux.
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cu132", marker = "sys_platform == 'win32' and platform_machine == 'AMD64'" },
+    { index = "pytorch-cpu", marker = "sys_platform == 'linux'" },
+]
+torchvision = [
+    { index = "pytorch-cu132", marker = "sys_platform == 'win32' and platform_machine == 'AMD64'" },
+    { index = "pytorch-cpu", marker = "sys_platform == 'linux'" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cu132"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

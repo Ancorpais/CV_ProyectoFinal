@@ -1,0 +1,29 @@
+{
+  "lado_modelo": 512,
+  "lado_preparado": 640,
+  "confianza": 0.1,
+  "iou_nms": 0.7,
+  "clases": [
+    "fuego",
+    "humo"
+  ],
+  "imagenes_test": 413,
+  "map_test": 0.08721483468228804,
+  "sha256": "2829f4e2f84605703903c9ce4d67b5af996a7c740a02a18e61cdf451237a6376",
+  "ejemplos": [
+    {
+      "titulo": "Localizamos fuego",
+      "archivo": "ejemplos/ejemplo_1.jpg",
+      "original": "test/images/img_259_jpg.rf.1901481afb87c6d5c6e0c61e5bf59c60.jpg",
+      "procedencia": "foto/img_259",
+      "id": "50268c14cfcfc856e1b5"
+    },
+    {
+      "titulo": "Localizamos humo",
+      "archivo": "ejemplos/ejemplo_2.jpg",
+      "original": "train/images/sdis-07_marguerite-29_2024-03-19T09-01-09.jpg",
+      "procedencia": "cámara/sdis-07_marguerite",
+      "id": "010301a876c424360f15"
+    }
+  ]
+}

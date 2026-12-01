@@ -1,0 +1,6 @@
+# Localizamos las ruedas de torch y torchvision en sus listados oficiales.
+--find-links https://download.pytorch.org/whl/cpu/torch/
+--find-links https://download.pytorch.org/whl/cpu/torchvision/
+--find-links https://download.pytorch.org/whl/cu132/torch/
+--find-links https://download.pytorch.org/whl/cu132/torchvision/
+-r requirements-uv.txt

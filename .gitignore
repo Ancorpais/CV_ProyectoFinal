@@ -1,0 +1,14 @@
+.venv/
+.trabajo/
+.gradio/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+Ultralytics/
+datasets/
+runs/
+space/modelo.pt
+space/modelo.tmp.pt
+space/.cache/
+flagged/
+Entrega_fuego_y_humo.zip
