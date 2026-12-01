@@ -110,7 +110,7 @@ def crear_demo():
                     example_labels=[e["titulo"] for e in config["ejemplos"]], label="Ejemplos del test")
         gr.Markdown(f"**Proyecto académico** · Evaluamos {config['imagenes_test']} imágenes de test y obtenemos "
                     f"una mAP50–95 de {config['map_test']:.3f}. Una imagen sin cajas también puede contener un incendio. "
-                    "[Ver el notebook ejecutado en GitHub](https://github.com/Ancorpais/CV_ProyectoFinal/blob/main/Deteccion_fuego_y_humo.ipynb)")
+                    "[Ver el notebook ejecutado en GitHub](https://github.com/Ancorpais/CV_ProyectoFinal/blob/d0f35a131c7d0e10ab320887d583693cb5d0ee88/Deteccion_fuego_y_humo.ipynb)")
     return demo
 
 
