@@ -1,6 +1,6 @@
 # Detección de fuego y humo con YOLO11
 
-Proyecto final de visión por computador. Entrenamos un detector de dos clases sobre fotografías y secuencias de cámara. Podemos probar dos imágenes en la demo y consultar en el notebook las anotaciones, las cuatro configuraciones de entrenamiento y los errores del modelo. [Probar la demo de Gradio](https://huggingface.co/spaces/Ancorpais/CV_ProyectoFinal) · [Abrir el notebook ejecutado](https://github.com/Ancorpais/CV_ProyectoFinal/blob/d0f35a131c7d0e10ab320887d583693cb5d0ee88/Deteccion_fuego_y_humo.ipynb)
+Proyecto final de visión por computador. Entrenamos un detector de dos clases sobre fotografías y secuencias de cámara. Podemos probar dos imágenes en la demo y consultar en el notebook las anotaciones, las cuatro configuraciones de entrenamiento y los errores del modelo. [Probar la demo de Gradio](https://huggingface.co/spaces/Ancorpais/CV_ProyectoFinal) · [Abrir el notebook ejecutado](https://github.com/Ancorpais/CV_ProyectoFinal/blob/4eb78d4f7556001cf6487d7512794e64a0d86198/Deteccion_fuego_y_humo.ipynb)
 
 ## Resultado de la ejecución entregada
 
@@ -15,8 +15,8 @@ En 413 imágenes reservadas obtenemos **mAP50 0.225** y **mAP50–95 0.087**. Co
 | ¿Qué combinación funcionó mejor y cómo evolucionó? | [Ensayos de Optuna](resultados/optuna.csv) · [Historial por época](resultados/historial.csv) |
 | ¿Cómo elegimos la confianza mínima? | [Barrido de umbrales en validación](resultados/umbrales_validacion.csv) |
 | ¿Cómo generaliza el detector? | [AP por clase y partición](resultados/ap_por_particion.csv) · [Métricas a umbral fijo](resultados/metricas_umbral_fijo.csv) · [Intervalos por grupo](resultados/incertidumbre_test.csv) |
-| ¿Dónde se equivoca? | [Recuento por imagen y clase en test](resultados/errores_test.csv) · [Sensibilidad por tamaño](resultados/sensibilidad_por_tamano.csv) · [Ejemplos visuales del notebook](https://github.com/Ancorpais/CV_ProyectoFinal/blob/d0f35a131c7d0e10ab320887d583693cb5d0ee88/Deteccion_fuego_y_humo.ipynb) |
-| ¿Qué detalles de la escena describe Florence? | [Descripciones del notebook ejecutado](https://github.com/Ancorpais/CV_ProyectoFinal/blob/d0f35a131c7d0e10ab320887d583693cb5d0ee88/Deteccion_fuego_y_humo.ipynb) · [Código de Florence en Python](space/florence.py) |
+| ¿Dónde se equivoca? | [Recuento por imagen y clase en test](resultados/errores_test.csv) · [Sensibilidad por tamaño](resultados/sensibilidad_por_tamano.csv) · [Ejemplos visuales del notebook](https://github.com/Ancorpais/CV_ProyectoFinal/blob/4eb78d4f7556001cf6487d7512794e64a0d86198/Deteccion_fuego_y_humo.ipynb) |
+| ¿Qué detalles de la escena describe Florence? | [Descripciones del notebook ejecutado](https://github.com/Ancorpais/CV_ProyectoFinal/blob/4eb78d4f7556001cf6487d7512794e64a0d86198/Deteccion_fuego_y_humo.ipynb) · [Código de Florence en Python](space/florence.py) |
 
 ## Describir una fotografía con Florence-2
 

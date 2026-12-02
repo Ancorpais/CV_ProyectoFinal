@@ -14,7 +14,7 @@ models:
 
 # Detección de fuego y humo
 
-Subimos una fotografía o elegimos uno de los ejemplos. YOLO11n devuelve una caja por detección, su clase y su confianza. Podemos variar el umbral y consultar las coordenadas en píxeles sobre la imagen original. En el notebook mostramos cómo elegimos el umbral en validación y qué errores encontramos en test. [Abrir el notebook ejecutado en GitHub](https://github.com/Ancorpais/CV_ProyectoFinal/blob/d0f35a131c7d0e10ab320887d583693cb5d0ee88/Deteccion_fuego_y_humo.ipynb)
+Subimos una fotografía o elegimos uno de los ejemplos. YOLO11n devuelve una caja por detección, su clase y su confianza. Podemos variar el umbral y consultar las coordenadas en píxeles sobre la imagen original. En el notebook mostramos cómo elegimos el umbral en validación y qué errores encontramos en test. [Abrir el notebook ejecutado en GitHub](https://github.com/Ancorpais/CV_ProyectoFinal/blob/4eb78d4f7556001cf6487d7512794e64a0d86198/Deteccion_fuego_y_humo.ipynb)
 
 ## Modelo
 
