@@ -46,7 +46,7 @@ def preparar():
     aviso = "// Fijamos las dependencias de arranque de Gradio Lite para la demo de fuego y humo.\n"
     worker.write_text(aviso + codigo.replace(original, ",".join([*instalaciones, original])), encoding="utf-8")
     # Reunimos la interfaz, las muestras y el modelo exportado en una carpeta lista para servir.
-    for nombre in ["index.html", "app.py", "app_navegador.py", "config.json", "modelo.onnx"]:
+    for nombre in ["index.html", "app.py", "app_navegador.py", "florence_web.mjs", "config.json", "modelo.onnx"]:
         shutil.copyfile(CARPETA / nombre, SITIO / nombre)
     shutil.copytree(CARPETA / "ejemplos", SITIO / "ejemplos", dirs_exist_ok=True)
     print("Preparamos la página, Gradio Lite y el modelo en sitio/.")

@@ -16,6 +16,15 @@ En 413 imágenes reservadas obtenemos **mAP50 0.225** y **mAP50–95 0.087**. Co
 | ¿Cómo elegimos la confianza mínima? | [Barrido de umbrales en validación](resultados/umbrales_validacion.csv) |
 | ¿Cómo generaliza el detector? | [AP por clase y partición](resultados/ap_por_particion.csv) · [Métricas a umbral fijo](resultados/metricas_umbral_fijo.csv) · [Intervalos por grupo](resultados/incertidumbre_test.csv) |
 | ¿Dónde se equivoca? | [Recuento por imagen y clase en test](resultados/errores_test.csv) · [Sensibilidad por tamaño](resultados/sensibilidad_por_tamano.csv) · [Ejemplos visuales del notebook](https://github.com/Ancorpais/CV_ProyectoFinal/blob/d0f35a131c7d0e10ab320887d583693cb5d0ee88/Deteccion_fuego_y_humo.ipynb) |
+| ¿Qué detalles de la escena describe Florence? | [Descripciones del notebook ejecutado](https://github.com/Ancorpais/CV_ProyectoFinal/blob/d0f35a131c7d0e10ab320887d583693cb5d0ee88/Deteccion_fuego_y_humo.ipynb) · [Código de Florence en Python](space/florence.py) |
+
+## Describir una fotografía con Florence-2
+
+Elegimos **Ejemplo de fuego**, **Ejemplo de humo** o **Subir una fotografía** en el Space. Al pulsar **Describir con Florence**, obtenemos una descripción en español y podemos desplegar el texto original en inglés. En la primera consulta descargamos unos 350 MB de modelos al navegador. Si cambiamos la foto, podemos generar una nueva descripción. El control **Confianza mínima** afecta a las cajas de YOLO. [Probar en Gradio](https://huggingface.co/spaces/Ancorpais/CV_ProyectoFinal)
+
+Usamos Florence-2-base-ft de Microsoft con la tarea `<DETAILED_CAPTION>` sobre la foto original. Traducimos su salida con el modelo inglés-español de Helsinki-NLP. En el notebook y en Gradio local usamos PyTorch. En el Space usamos versiones ONNX cuantizadas con Transformers.js y procesamos las fotografías en el dispositivo del visitante. La menor precisión numérica puede cambiar la redacción. [Florence-2](https://huggingface.co/microsoft/Florence-2-base-ft) · [Florence para Transformers](https://huggingface.co/florence-community/Florence-2-base-ft) · [Florence para el navegador](https://huggingface.co/onnx-community/Florence-2-base-ft) · [Marian inglés-español](https://huggingface.co/Helsinki-NLP/opus-mt-en-es) · [Marian para el navegador](https://huggingface.co/Xenova/opus-mt-en-es)
+
+En las dos fotos del notebook, Florence describe una pantalla y una escena con una torre. Observamos que omite las llamas y el humo, aunque YOLO marca cajas en esas imágenes. Evaluamos esta ampliación de forma cualitativa con los ejemplos y conservamos las métricas de detección de YOLO para la localización de objetos.
 
 ## Preparar el entorno con uv
 
@@ -59,6 +68,8 @@ uv run --locked python space/app.py
 ```
 
 Abrimos la dirección local que muestra Gradio. Podemos probar la primera fotografía con el umbral elegido y después moverlo para observar qué cajas aparecen o desaparecen.
+
+Al pedir la primera descripción local descargamos aproximadamente 780 MB de pesos de Florence y Marian. Reutilizamos los archivos en `.trabajo/florence-hf/hub` o en la caché indicada por `HF_HOME` o `HF_HUB_CACHE`.
 
 ## Reproducir la versión del Space
 

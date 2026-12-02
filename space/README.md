@@ -6,7 +6,10 @@ colorTo: blue
 sdk: static
 app_file: index.html
 pinned: false
-short_description: Proyecto final de la asignatura CV del máster de IA Avanzada
+short_description: YOLO11 detecta fuego y humo. Florence-2 describe la escena.
+models:
+  - onnx-community/Florence-2-base-ft
+  - Xenova/opus-mt-en-es
 ---
 
 # Detección de fuego y humo
@@ -14,6 +17,8 @@ short_description: Proyecto final de la asignatura CV del máster de IA Avanzada
 Subimos una fotografía o elegimos uno de los ejemplos. YOLO11n devuelve una caja por detección, su clase y su confianza. Podemos variar el umbral y consultar las coordenadas en píxeles sobre la imagen original. En el notebook mostramos cómo elegimos el umbral en validación y qué errores encontramos en test. [Abrir el notebook ejecutado en GitHub](https://github.com/Ancorpais/CV_ProyectoFinal/blob/d0f35a131c7d0e10ab320887d583693cb5d0ee88/Deteccion_fuego_y_humo.ipynb)
 
 ## Modelo
+
+Para describir la foto que estamos viendo, pulsamos **Describir con Florence**. Leemos la traducción en español y podemos desplegar el original en inglés. La primera consulta descarga unos 350 MB de modelos. Usamos Florence-2-base-ft sobre los píxeles de la fotografía y Marian para traducir el texto. En los ejemplos observamos que Florence puede describir el paisaje y omitir el humo. [Florence-2 de Microsoft](https://huggingface.co/microsoft/Florence-2-base-ft) · [Pesos web de Florence](https://huggingface.co/onnx-community/Florence-2-base-ft) · [Traductor inglés-español](https://huggingface.co/Xenova/opus-mt-en-es)
 
 Entrenamos YOLO11n a partir de los pesos COCO y ajustamos dos clases, fuego y humo. Reservamos grupos completos de escenas para test. En `config.json` guardamos el umbral, la resolución, el número de imágenes de prueba, la mAP50–95 y la huella SHA-256 de los pesos.
 

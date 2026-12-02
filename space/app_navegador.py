@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image, ImageOps
 from pyodide.ffi import to_js
 
-from app import COLUMNAS, configuracion, presentar
+from app import COLUMNAS, configuracion, controles_florence, presentar
 
 
 CARPETA = Path(__file__).resolve().parent
@@ -95,6 +95,28 @@ async def analizar_archivo(archivo, umbral):
     return figura(foto, "Fotografía original"), figura(anotada, "Detecciones del modelo"), resumen, filas
 
 
+async def describir_archivo(archivo):
+    yield "Cargamos Florence y leemos la fotografía…", ""
+    try:
+        # Leemos la foto original y pasamos sus píxeles al modelo que se ejecuta en el navegador.
+        importar = js.Function.new("url", "return import(url)")
+        modulo = await importar((CARPETA / "url_florence.txt").read_text().strip())
+        with Image.open(archivo) as imagen:
+            foto = ImageOps.exif_transpose(imagen).convert("RGB")
+            foto.thumbnail((1280, 1280), Image.Resampling.LANCZOS)
+        ingles = await modulo.describir(to_js(foto.tobytes()), foto.width, foto.height)
+    except Exception as error:
+        print(f"No pudimos cargar o ejecutar Florence: {error}")
+        yield "No pudimos generar la descripción. Comprueba la conexión y vuelve a pulsar el botón.", ""
+        return
+    yield "Traducimos la descripción al español…", ingles
+    try:
+        yield await modulo.traducir(ingles), ingles
+    except Exception as error:
+        print(f"No pudimos traducir el texto de Florence: {error}")
+        yield "No pudimos traducir la descripción. Puedes leer el original en inglés o volver a intentarlo.", ingles
+
+
 config = configuracion()
 ejemplos = [str(CARPETA / Path(e["archivo"]).name) for e in config["ejemplos"]]
 estilo = (".gradio-container {max-width:1120px!important;margin:auto} "
@@ -103,7 +125,7 @@ estilo = (".gradio-container {max-width:1120px!important;margin:auto} "
           "background:#f4f4f3;border-radius:8px}")
 tema = gr.themes.Soft(primary_hue="orange", font=["Source Sans 3", "Arial", "sans-serif"], font_mono=["monospace"])
 with gr.Blocks(title="Detección de fuego y humo", theme=tema, css=estilo) as demo:
-    gr.Markdown("# Detección de fuego y humo\nElige un ejemplo o sube una fotografía para localizar llamas y humo con YOLO11. Procesamos la imagen en tu navegador.")
+    gr.Markdown("# Detección de fuego y humo\nElige un ejemplo o sube una fotografía para localizar llamas y humo con YOLO11 y describir la escena con Florence-2.")
     archivo = gr.State(ejemplos[0])
     with gr.Row():
         subir = gr.UploadButton("Subir una fotografía", file_types=["image"], type="filepath")
@@ -117,14 +139,17 @@ with gr.Blocks(title="Detección de fuego y humo", theme=tema, css=estilo) as de
         umbral = gr.Slider(0.05, 0.95, value=config["confianza"], step=0.01, label="Confianza mínima", scale=3)
         boton = gr.Button("Detectar fuego y humo", variant="primary", scale=1)
     estado = gr.Markdown("Cargamos el detector y calculamos el primer ejemplo…")
-    tabla = gr.Dataframe(headers=COLUMNAS, datatype=["str"] + ["number"] * 5, label="Coordenadas en píxeles", interactive=False)
+    boton_texto, textos = controles_florence("La primera descripción descarga unos 350 MB de modelos. Procesamos la foto en tu navegador.")
+    tarea_texto = boton_texto.click(describir_archivo, archivo, textos)
+    tabla = gr.Dataframe(headers=COLUMNAS, datatype=["str"] + ["number"] * 5, label="Coordenadas de YOLO en píxeles", interactive=False)
     entradas = [archivo, umbral]
     salidas = [foto, anotada, estado, tabla]
     demo.load(analizar_archivo, entradas, salidas)
     boton.click(analizar_archivo, entradas, salidas)
-    subir.upload(lambda ruta: ruta, subir, archivo).then(analizar_archivo, entradas, salidas)
-    muestra_fuego.click(lambda: ejemplos[0], outputs=archivo).then(analizar_archivo, entradas, salidas)
-    muestra_humo.click(lambda: ejemplos[1], outputs=archivo).then(analizar_archivo, entradas, salidas)
+    # Limpiamos la descripción al cambiar de fotografía y la conservamos al ajustar el umbral de YOLO.
+    subir.upload(lambda ruta: (ruta, "", ""), subir, [archivo, *textos], cancels=[tarea_texto]).then(analizar_archivo, entradas, salidas)
+    muestra_fuego.click(lambda: (ejemplos[0], "", ""), outputs=[archivo, *textos], cancels=[tarea_texto]).then(analizar_archivo, entradas, salidas)
+    muestra_humo.click(lambda: (ejemplos[1], "", ""), outputs=[archivo, *textos], cancels=[tarea_texto]).then(analizar_archivo, entradas, salidas)
     umbral.input(lambda: ("", "Pulsa **Detectar fuego y humo** para actualizar el resultado.", []),
                  outputs=[anotada, estado, tabla], queue=False)
     gr.Markdown(f"Evaluamos {config['imagenes_test']} imágenes de test y obtuvimos una mAP50–95 de {config['map_test']:.3f}. "

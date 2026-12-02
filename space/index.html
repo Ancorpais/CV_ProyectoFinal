@@ -21,12 +21,14 @@
         <gradio-file name="ejemplo_1.jpg" url="./ejemplos/ejemplo_1.jpg"></gradio-file>
         <gradio-file name="ejemplo_2.jpg" url="./ejemplos/ejemplo_2.jpg"></gradio-file>
         <gradio-file name="modelo.onnx" url="./modelo.onnx"></gradio-file>
+        <gradio-file name="url_florence.txt"></gradio-file>
     </gradio-lite>
     <script>
         // Resolvemos las rutas desde la página para poder abrirlas dentro del proceso de Gradio Lite.
         for (const archivo of document.querySelectorAll("gradio-file[url]")) {
             archivo.setAttribute("url", new URL(archivo.getAttribute("url"), document.baseURI).href);
         }
+        document.querySelector('[name="url_florence.txt"]').textContent = new URL("./florence_web.mjs", document.baseURI).href;
     </script>
 </body>
 </html>
