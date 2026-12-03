@@ -1,6 +1,6 @@
 # Detección de fuego y humo con YOLO11
 
-Proyecto final de visión por computador. Entrenamos un detector de dos clases sobre fotografías y secuencias de cámara. Podemos probar dos imágenes en la demo y consultar en el notebook las anotaciones, las cuatro configuraciones de entrenamiento y los errores del modelo. [Probar la demo de Gradio](https://huggingface.co/spaces/Ancorpais/CV_ProyectoFinal) · [Abrir el notebook ejecutado](https://github.com/Ancorpais/CV_ProyectoFinal/blob/4eb78d4f7556001cf6487d7512794e64a0d86198/Deteccion_fuego_y_humo.ipynb)
+Proyecto final de visión por computador. Entrenamos un detector de dos clases sobre fotografías y secuencias de cámara. Podemos probar dos imágenes en la demo y consultar en el notebook las anotaciones, las cuatro configuraciones de entrenamiento y los errores del modelo. [Abrir la demo pública de la primera entrega](https://huggingface.co/spaces/Ancorpais/CV_ProyectoFinal) · [Abrir el notebook ejecutado de esta versión](Deteccion_fuego_y_humo.ipynb)
 
 ## Resultado de la ejecución entregada
 
@@ -13,10 +13,15 @@ En 413 imágenes reservadas obtenemos **mAP50 0.225** y **mAP50–95 0.087**. Co
 | ¿Qué imágenes aceptamos o descartamos? | [Auditoría por nombre de archivo](resultados/auditoria.csv) |
 | ¿Qué imágenes y escenas usamos en cada partición? | [Manifiesto con identificadores, grupos y SHA-256](resultados/particiones.csv) |
 | ¿Qué combinación funcionó mejor y cómo evolucionó? | [Ensayos de Optuna](resultados/optuna.csv) · [Historial por época](resultados/historial.csv) |
+| ¿Qué ocurre al pasar de 36 a 100 épocas máximas? | [Parada temprana y mejores pesos en validación](resultados/comparacion_parada.csv) |
 | ¿Cómo elegimos la confianza mínima? | [Barrido de umbrales en validación](resultados/umbrales_validacion.csv) |
 | ¿Cómo generaliza el detector? | [AP por clase y partición](resultados/ap_por_particion.csv) · [Métricas a umbral fijo](resultados/metricas_umbral_fijo.csv) · [Intervalos por grupo](resultados/incertidumbre_test.csv) |
 | ¿Dónde se equivoca? | [Recuento por imagen y clase en test](resultados/errores_test.csv) · [Sensibilidad por tamaño](resultados/sensibilidad_por_tamano.csv) · [Ejemplos visuales del notebook](https://github.com/Ancorpais/CV_ProyectoFinal/blob/4eb78d4f7556001cf6487d7512794e64a0d86198/Deteccion_fuego_y_humo.ipynb) |
 | ¿Qué detalles de la escena describe Florence? | [Descripciones del notebook ejecutado](https://github.com/Ancorpais/CV_ProyectoFinal/blob/4eb78d4f7556001cf6487d7512794e64a0d86198/Deteccion_fuego_y_humo.ipynb) · [Código de Florence en Python](space/florence.py) |
+
+## Efecto del máximo de épocas
+
+Comparamos un máximo de 36 y 100 épocas con paciencia 10. En el control completamos 36 y alcanzamos el pico en la época 32. En el ajuste ampliado completamos 39 y alcanzamos el pico en la 29. Al evaluar los mejores pesos en validación obtenemos una mAP50–95 de 0.1215 y 0.1098, respectivamente. En el ajuste de 100 ganamos 1.52 puntos de sensibilidad y perdemos 2.69 puntos de precisión. Volvemos a elegir los pesos de la época 32 del control y reproducimos la mAP50–95 de 0.0872 de la primera entrega en las mismas 413 imágenes de test. [Comparación de entrenamientos](resultados/comparacion_parada.csv) · [AP por partición](resultados/ap_por_particion.csv)
 
 ## Describir una fotografía con Florence-2
 

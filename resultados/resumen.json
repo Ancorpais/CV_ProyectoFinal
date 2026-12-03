@@ -1,12 +1,15 @@
 {
   "portada": "En 413 imágenes reservadas obtenemos **mAP50 0.225** y **mAP50–95 0.087**. Con el umbral 0.10 recuperamos el 46.4% de las cajas de fuego y el 28.2% de las de humo.",
-  "pesos_elegidos": "Ajuste largo",
+  "pesos_elegidos": "36 épocas",
   "hiperparametros": {
     "lr0": 0.00025438255673247045,
     "mosaic": 0.0
   },
   "semilla": 42,
-  "epocas_ajuste_largo": 36,
+  "epocas_ajuste_largo": 39,
+  "maximo_ajuste_largo": 100,
+  "paciencia": 10,
+  "mejor_epoca_elegida": 32,
   "versiones": {
     "ultralytics": "8.4.117",
     "torch": "2.12.1+cu132",
