@@ -2,19 +2,23 @@
 
 import asyncio
 import base64
+import json
 from io import BytesIO
 from pathlib import Path
 
 import gradio as gr
 import js
 import numpy as np
-from PIL import Image, ImageOps
+from PIL import Image, UnidentifiedImageError
 from pyodide.ffi import to_js
 
-from app import COLUMNAS, configuracion, controles_florence, presentar
+import verificacion
+from app import COLUMNAS, a_rgb, casilla_verificar, configuracion, controles_florence, nota_verificacion, presentar, verificar_humo
 
 
 CARPETA = Path(__file__).resolve().parent
+AVISO_FORMATO = ("No podemos leer este archivo ({extension}) en el navegador. "
+                 "Usa una fotografía en JPG, PNG, WebP, BMP, GIF o TIFF.")
 RUNTIME = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/"
 _sesion = None
 
@@ -33,7 +37,7 @@ async def cargar_sesion():
 
 def preparar(imagen, config):
     # Corregimos la orientación y reducimos la imagen del mismo modo que en la demo local.
-    original = ImageOps.exif_transpose(imagen).convert("RGB")
+    original = a_rgb(imagen)
     entrada = original.copy()
     entrada.thumbnail((config["lado_preparado"],) * 2, Image.Resampling.LANCZOS)
     ancho, alto = entrada.size
@@ -50,10 +54,9 @@ def preparar(imagen, config):
     return original, canales, (x, y), (escala * ancho, escala * alto)
 
 
-async def detectar(imagen, umbral):
+async def inferir(foto, umbral):
+    # Pasamos una imagen por el modelo ONNX y devolvemos cajas normalizadas a esa imagen.
     global _sesion
-    if imagen is None:
-        raise gr.Error("Sube una fotografía o elige uno de los dos ejemplos.")
     if _sesion is None:
         _sesion = asyncio.create_task(cargar_sesion())
     try:
@@ -61,20 +64,50 @@ async def detectar(imagen, umbral):
     except Exception:
         _sesion = None
         raise
-    original, canales, (x, y), (ancho, alto) = preparar(imagen, configuracion())
+    _, canales, (x, y), (ancho, alto) = preparar(foto, configuracion())
     tensor = ort.Tensor.new("float32", to_js(canales.ravel()), to_js([1, *canales.shape]))
     entradas = to_js({"images": tensor}, dict_converter=js.Object.fromEntries)
     resultado = await sesion.run(entradas)
     salida = resultado.output0
     try:
-        # Recuperamos las cajas del modelo y deshacemos el relleno antes de dibujar.
+        # Recuperamos las cajas del modelo y deshacemos el relleno.
         filas = np.asarray(salida.data.to_py()).reshape(-1, 6)
-        cajas = [(int(clase), float(confianza), (x1-x)/ancho, (y1-y)/alto, (x2-x)/ancho, (y2-y)/alto)
-                 for x1, y1, x2, y2, confianza, clase in filas if confianza > float(umbral)]
-        return presentar(original, cajas, umbral)
+        return [(int(clase), float(confianza), (x1-x)/ancho, (y1-y)/alto, (x2-x)/ancho, (y2-y)/alto)
+                for x1, y1, x2, y2, confianza, clase in filas if confianza > float(umbral)]
     finally:
         tensor.dispose()
         salida.dispose()
+
+
+async def clip_recortes(original, cajas):
+    # CLIP en el navegador sobre el recorte de cada caja de humo, con el mismo margen que en Python.
+    importar = js.Function.new("url", "return import(url)")
+    modulo = await importar((CARPETA / "url_clip.txt").read_text().strip())
+    grupos = json.loads((CARPETA / "clip_frases.json").read_text(encoding="utf-8"))["grupos"]
+    salida = []
+    for caja in cajas:
+        recorte = original.crop(verificacion.ventana_recorte(caja, *original.size))
+        recorte.thumbnail((448, 448), Image.Resampling.LANCZOS)
+        probabilidades = (await modulo.probabilidades(to_js(recorte.tobytes()), recorte.width, recorte.height)).to_py()
+        salida.append(verificacion.agrupar(probabilidades, grupos))
+    return salida
+
+
+async def detectar(imagen, umbral, verificar=False):
+    if imagen is None:
+        raise gr.Error("Sube una fotografía o elige uno de los dos ejemplos.")
+    config = configuracion()
+    original = a_rgb(imagen)
+    entrada = original.copy()
+    entrada.thumbnail((config["lado_preparado"],) * 2, Image.Resampling.LANCZOS)
+    cajas = await inferir(entrada, umbral)
+    nota = ""
+    if verificar:
+        clip = await clip_recortes(original, [c[2:] for c in cajas if c[0] == 1])
+        cajas, descartadas = verificar_humo(original, cajas, clip)
+        nota = nota_verificacion(descartadas)
+    anotada, estado, filas = presentar(original, cajas, umbral)
+    return anotada, estado.rstrip(".") + nota, filas
 
 
 def figura(imagen, titulo):
@@ -88,10 +121,31 @@ def figura(imagen, titulo):
             f'<img alt="{titulo}" src="data:image/png;base64,{contenido}"></figure>')
 
 
-async def analizar_archivo(archivo, umbral):
-    with Image.open(archivo) as imagen:
-        foto = ImageOps.exif_transpose(imagen).convert("RGB")
-    anotada, resumen, filas = await detectar(foto, umbral)
+def formato_legible(ruta):
+    # Comprobamos que Pillow puede decodificar el archivo antes de pasarlo al detector.
+    try:
+        with Image.open(ruta) as imagen:
+            imagen.load()
+        return True
+    except (UnidentifiedImageError, OSError):
+        return False
+
+
+def elegir_foto(ruta, actual):
+    # Si el formato no se puede leer (por ejemplo AVIF), avisamos y conservamos la foto anterior.
+    if not formato_legible(ruta):
+        gr.Warning(AVISO_FORMATO.format(extension=Path(ruta).suffix.lower() or "sin extensión"))
+        return actual, gr.update(), gr.update()
+    return ruta, "", ""
+
+
+async def analizar_archivo(archivo, umbral, verificar=False):
+    try:
+        with Image.open(archivo) as imagen:
+            foto = a_rgb(imagen)
+    except (UnidentifiedImageError, OSError):
+        raise gr.Error(AVISO_FORMATO.format(extension=Path(archivo).suffix.lower() or "sin extensión"))
+    anotada, resumen, filas = await detectar(foto, umbral, verificar)
     return figura(foto, "Fotografía original"), figura(anotada, "Detecciones del modelo"), resumen, filas
 
 
@@ -102,7 +156,7 @@ async def describir_archivo(archivo):
         importar = js.Function.new("url", "return import(url)")
         modulo = await importar((CARPETA / "url_florence.txt").read_text().strip())
         with Image.open(archivo) as imagen:
-            foto = ImageOps.exif_transpose(imagen).convert("RGB")
+            foto = a_rgb(imagen)
             foto.thumbnail((1280, 1280), Image.Resampling.LANCZOS)
         ingles = await modulo.describir(to_js(foto.tobytes()), foto.width, foto.height)
     except Exception as error:
@@ -138,21 +192,25 @@ with gr.Blocks(title="Detección de fuego y humo", theme=tema, css=estilo) as de
     with gr.Row():
         umbral = gr.Slider(0.05, 0.95, value=config["confianza"], step=0.01, label="Confianza mínima", scale=3)
         boton = gr.Button("Detectar fuego y humo", variant="primary", scale=1)
+    verificar = casilla_verificar()
     estado = gr.Markdown("Cargamos el detector y calculamos el primer ejemplo…")
     boton_texto, textos = controles_florence("La primera descripción descarga unos 350 MB de modelos. Procesamos la foto en tu navegador.")
     tarea_texto = boton_texto.click(describir_archivo, archivo, textos)
     tabla = gr.Dataframe(headers=COLUMNAS, datatype=["str"] + ["number"] * 5, label="Coordenadas de YOLO en píxeles", interactive=False)
-    entradas = [archivo, umbral]
+    entradas = [archivo, umbral, verificar]
     salidas = [foto, anotada, estado, tabla]
     demo.load(analizar_archivo, entradas, salidas)
     boton.click(analizar_archivo, entradas, salidas)
     # Limpiamos la descripción al cambiar de fotografía y la conservamos al ajustar el umbral de YOLO.
-    subir.upload(lambda ruta: (ruta, "", ""), subir, [archivo, *textos], cancels=[tarea_texto]).then(analizar_archivo, entradas, salidas)
+    subir.upload(elegir_foto, [subir, archivo], [archivo, *textos], cancels=[tarea_texto]).then(analizar_archivo, entradas, salidas)
     muestra_fuego.click(lambda: (ejemplos[0], "", ""), outputs=[archivo, *textos], cancels=[tarea_texto]).then(analizar_archivo, entradas, salidas)
     muestra_humo.click(lambda: (ejemplos[1], "", ""), outputs=[archivo, *textos], cancels=[tarea_texto]).then(analizar_archivo, entradas, salidas)
     umbral.input(lambda: ("", "Pulsa **Detectar fuego y humo** para actualizar el resultado.", []),
                  outputs=[anotada, estado, tabla], queue=False)
+    # Al soltar el deslizador recalculamos las cajas sin obligar a pulsar el botón.
+    umbral.release(analizar_archivo, entradas, salidas)
+    verificar.change(analizar_archivo, entradas, salidas)
     gr.Markdown(f"Evaluamos {config['imagenes_test']} imágenes de test y obtuvimos una mAP50–95 de {config['map_test']:.3f}. "
                 "Una imagen sin cajas también puede contener un incendio. "
-                "[Ver el notebook ejecutado en GitHub](https://github.com/Ancorpais/CV_ProyectoFinal/blob/4eb78d4f7556001cf6487d7512794e64a0d86198/Deteccion_fuego_y_humo.ipynb)")
+                "[Ver el notebook ejecutado en GitHub](https://github.com/Ancorpais/CV_ProyectoFinal/blob/main/Deteccion_fuego_y_humo.ipynb)")
 demo.launch()

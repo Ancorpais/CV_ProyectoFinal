@@ -10,11 +10,12 @@ short_description: YOLO11 detecta fuego y humo. Florence-2 describe la escena.
 models:
   - onnx-community/Florence-2-base-ft
   - Xenova/opus-mt-en-es
+  - Xenova/clip-vit-base-patch32
 ---
 
 # Detección de fuego y humo
 
-Subimos una fotografía o elegimos uno de los ejemplos. YOLO11n devuelve una caja por detección, su clase y su confianza. Podemos variar el umbral y consultar las coordenadas en píxeles sobre la imagen original. En el notebook mostramos cómo elegimos el umbral en validación y qué errores encontramos en test. [Abrir el notebook ejecutado en GitHub](https://github.com/Ancorpais/CV_ProyectoFinal/blob/4eb78d4f7556001cf6487d7512794e64a0d86198/Deteccion_fuego_y_humo.ipynb)
+Subimos una fotografía o elegimos uno de los ejemplos. YOLO11n devuelve una caja por detección, su clase y su confianza. Podemos variar el umbral y consultar las coordenadas en píxeles sobre la imagen original. En el notebook mostramos cómo elegimos el umbral en validación y qué errores encontramos en test. [Abrir el notebook ejecutado en GitHub](https://github.com/Ancorpais/CV_ProyectoFinal/blob/main/Deteccion_fuego_y_humo.ipynb)
 
 ## Modelo
 
@@ -29,6 +30,8 @@ Desde la raíz de la copia de GitHub podemos abrir la versión de escritorio con
 Servimos desde este repositorio los archivos estáticos que genera `preparar_lite.py`. Incluimos la distribución de Gradio Lite 5.45.0 con su licencia y fijamos cuatro dependencias al arrancar su entorno de navegador. [Licencia de Gradio Lite](https://huggingface.co/spaces/Ancorpais/CV_ProyectoFinal/blob/main/gradio-lite/LICENSE)
 
 Usamos esta demostración para examinar fotografías individuales. Podemos obtener falsas alarmas y omitir objetos pequeños. El conjunto de prueba carece de una medición continua por incidente o por hora de vigilancia. En el proyecto guardamos los recuentos por clase en `resultados/metricas_umbral_fijo.csv`.
+
+Con **Verificar el humo** revisamos cada caja de humo con medidas de visión clásica y con CLIP, y descartamos las que se parecen más a una nube, a la niebla o a un objeto de la cámara. Ajustamos el verificador con falsas alarmas reales de [Pyro-SDIS](https://huggingface.co/datasets/pyronear/pyro-sdis) (Apache 2.0). La primera vez descargamos unos 64 MB: la parte visual de CLIP cuantizada a 4 bits y los vectores de las frases ya calculados. [CLIP para el navegador](https://huggingface.co/Xenova/clip-vit-base-patch32)
 
 ## Ejemplos y atribución
 

@@ -33,6 +33,19 @@ def cargar_modelo():
     return modelo
 
 
+def a_rgb(imagen):
+    # Corregimos la orientación EXIF y pasamos a RGB de 8 bits.
+    imagen = ImageOps.exif_transpose(imagen)
+    if imagen.mode.startswith("I"):
+        # Pillow recorta a 255 los valores de 16 bits al convertir a RGB y la foto saldría blanca:
+        # si la imagen usa ese rango, la reescalamos antes.
+        entera = imagen.convert("I")
+        if entera.getextrema()[1] > 255:
+            entera = entera.point(lambda valor: valor / 257)
+        imagen = entera.convert("L")
+    return imagen.convert("RGB")
+
+
 def marcar(imagen, predicciones):
     # Dibujamos las coordenadas normalizadas sobre la imagen a su resolución original.
     salida = imagen.convert("RGB").copy()
@@ -57,19 +70,67 @@ def marcar(imagen, predicciones):
     return salida, filas
 
 
-def detectar(imagen, umbral):
-    if imagen is None:
-        raise gr.Error("Sube una imagen o selecciona uno de los ejemplos.")
+def inferir(entrada, umbral):
+    # Pasamos una imagen por YOLO y devolvemos cajas normalizadas (clase, confianza, x1, y1, x2, y2).
     config = configuracion()
-    original = ImageOps.exif_transpose(imagen).convert("RGB")
-    entrada = original.copy()
-    entrada.thumbnail((config["lado_preparado"],) * 2, Image.Resampling.LANCZOS)
     resultado = cargar_modelo().predict(entrada, imgsz=config["lado_modelo"], conf=float(umbral),
                                         iou=config["iou_nms"], max_det=300, rect=False, half=False,
                                         device="cpu", verbose=False)[0]
     cajas = resultado.boxes.cpu()
-    predicciones = zip(cajas.cls.int().tolist(), cajas.conf.tolist(), *cajas.xyxyn.numpy().T)
-    return presentar(original, predicciones, umbral)
+    return list(zip(cajas.cls.int().tolist(), cajas.conf.tolist(), *cajas.xyxyn.numpy().T.tolist()))
+
+
+def modulo_verificacion():
+    if __package__:
+        from . import verificacion
+    else:
+        import verificacion
+    return verificacion
+
+
+def verificar_humo(original, cajas, puntuaciones_clip):
+    """Separamos las cajas de humo que el verificador confirma de las que atribuye a nubes, niebla u otros objetos."""
+    verificacion = modulo_verificacion()
+    modelo = verificacion.modelo_verificador()
+    mapas = verificacion.preparar(original)
+    humo = [c for c in cajas if c[0] == 1]
+    conservadas = [c for c in cajas if c[0] != 1]
+    for caja, clip in zip(humo, puntuaciones_clip):
+        medidas = verificacion.medidas(mapas, caja[2:], caja[1])
+        medidas.update(clip)
+        if verificacion.puntuar(medidas, modelo) >= modelo["umbral"]:
+            conservadas.append(caja)
+    return conservadas, len(humo) - (len(conservadas) - (len(cajas) - len(humo)))
+
+
+def nota_verificacion(descartadas):
+    if descartadas == 0:
+        return " · Verificación: ninguna caja de humo descartada"
+    if descartadas == 1:
+        return " · Verificación: 1 caja de humo descartada como nube, niebla u otro objeto"
+    return f" · Verificación: {descartadas} cajas de humo descartadas como nube, niebla u otro objeto"
+
+
+def casilla_verificar():
+    return gr.Checkbox(value=False, label="Verificar el humo (descartar nubes y niebla)",
+                       info="Revisa cada caja de humo con medidas de visión clásica y con CLIP. La primera vez descarga el modelo CLIP.")
+
+
+def detectar(imagen, umbral, verificar=False):
+    if imagen is None:
+        raise gr.Error("Sube una imagen o selecciona uno de los ejemplos.")
+    config = configuracion()
+    original = a_rgb(imagen)
+    entrada = original.copy()
+    entrada.thumbnail((config["lado_preparado"],) * 2, Image.Resampling.LANCZOS)
+    cajas = inferir(entrada, umbral)
+    nota = ""
+    if verificar:
+        clip = modulo_verificacion().clip_recortes(original, [c[2:] for c in cajas if c[0] == 1])
+        cajas, descartadas = verificar_humo(original, cajas, clip)
+        nota = nota_verificacion(descartadas)
+    salida, estado, filas = presentar(original, cajas, umbral)
+    return salida, estado.rstrip(".") + nota, filas
 
 
 def presentar(original, predicciones, umbral):
@@ -123,30 +184,34 @@ def crear_demo():
     with gr.Blocks(title="Detección de fuego y humo", analytics_enabled=False) as demo:
         gr.Markdown("# Detección de fuego y humo\nElige un ejemplo o sube una fotografía para localizar llamas y humo con YOLO11 y describir la escena con Florence-2.")
         with gr.Row():
-            entrada = gr.Image(value=str(ejemplo_inicial), type="pil", label="Fotografía", sources=["upload", "clipboard"],
+            entrada = gr.Image(value=str(ejemplo_inicial), type="pil", image_mode=None, label="Fotografía", sources=["upload", "clipboard"],
                                height=335, interactive=True)
             salida = gr.Image(value=anotada, type="pil", format="png", label="Detecciones del modelo", height=335, interactive=False)
         with gr.Row():
             umbral = gr.Slider(0.05, 0.95, value=config["confianza"], step=0.01, label="Confianza mínima",
                               info=f"Elegimos {config['confianza']:.2f} en validación. Baja el umbral para mostrar más cajas.", scale=3)
             boton = gr.Button("Detectar fuego y humo", variant="primary", scale=1)
+        verificar = casilla_verificar()
         estado = gr.Markdown(resumen)
         boton_texto, textos = controles_florence("La primera descripción descarga los modelos. Después reutilizamos la copia local.")
         tarea_texto = boton_texto.click(describir_foto, entrada, textos, api_name="describir", concurrency_limit=1)
         entrada.change(lambda: ("", ""), outputs=textos, cancels=[tarea_texto], queue=False, api_visibility="private")
         tabla = gr.Dataframe(value=detecciones, headers=COLUMNAS, datatype=["str"] + ["number"]*5,
                              label="Coordenadas de YOLO en píxeles de la imagen original", interactive=False)
-        boton.click(detectar, [entrada, umbral], [salida, estado, tabla], api_name="detectar", concurrency_limit=1)
+        boton.click(detectar, [entrada, umbral, verificar], [salida, estado, tabla], api_name="detectar", concurrency_limit=1)
+        verificar.change(detectar, [entrada, umbral, verificar], [salida, estado, tabla], concurrency_limit=1, api_visibility="private")
         # Limpiamos la predicción anterior cuando el usuario cambia la foto o el umbral.
         gr.on(triggers=[entrada.input, umbral.input], fn=lambda: (None, "Pulsa **Detectar fuego y humo** para actualizar el resultado.", []),
               inputs=[], outputs=[salida, estado, tabla], queue=False, api_visibility="private")
+        # Al soltar el deslizador recalculamos las cajas sin obligar a pulsar el botón.
+        umbral.release(detectar, [entrada, umbral, verificar], [salida, estado, tabla], concurrency_limit=1, api_visibility="private")
         ejemplos = [[str(CARPETA / e["archivo"]), config["confianza"]] for e in config["ejemplos"]]
         gr.Examples(examples=ejemplos, inputs=[entrada, umbral], outputs=[salida, estado, tabla],
                     fn=detectar, run_on_click=True, cache_examples=False, preload=False,
                     example_labels=[e["titulo"] for e in config["ejemplos"]], label="Ejemplos del test")
         gr.Markdown(f"**Proyecto académico** · Evaluamos {config['imagenes_test']} imágenes de test y obtenemos "
                     f"una mAP50–95 de {config['map_test']:.3f}. Una imagen sin cajas también puede contener un incendio. "
-                    "[Ver el notebook ejecutado en GitHub](https://github.com/Ancorpais/CV_ProyectoFinal/blob/4eb78d4f7556001cf6487d7512794e64a0d86198/Deteccion_fuego_y_humo.ipynb)")
+                    "[Ver el notebook ejecutado en GitHub](https://github.com/Ancorpais/CV_ProyectoFinal/blob/main/Deteccion_fuego_y_humo.ipynb)")
     return demo
 
 

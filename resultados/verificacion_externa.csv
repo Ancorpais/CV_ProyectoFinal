@@ -1,0 +1,9 @@
+Tabla,,Falsas alarmas con 40 % de avisos,Falsas alarmas con 50 % de avisos,Falsas alarmas con 60 % de avisos,AUC por imagen,Umbral (fijado en A),Avisos en fotos con humo (B),Falsas alarmas (B)
+curva,YOLO (subiendo el umbral),0.25107604017216645,0.31850789096126253,0.45911047345767575,0.5985272619473272,,,
+curva,Verificador con medidas clásicas,0.20803443328550933,0.28407460545193686,0.38737446197991393,0.6353049798822353,,,
+curva,Verificador con CLIP,0.1406025824964132,0.23672883787661406,0.3672883787661406,0.6524130002851336,,,
+curva,Verificador clásico + CLIP,0.12051649928263988,0.1951219512195122,0.3672883787661406,0.6625782420377554,,,
+punto de trabajo,YOLO (subiendo el umbral),,,,,0.1,0.6151419558359621,0.4648493543758967
+punto de trabajo,Verificador con medidas clásicas,,,,,0.14708475993560186,0.5993690851735016,0.38737446197991393
+punto de trabajo,Verificador con CLIP,,,,,0.0984174530943194,0.5741324921135647,0.34433285509325684
+punto de trabajo,Verificador clásico + CLIP,,,,,0.09327559877760487,0.5615141955835962,0.3285509325681492

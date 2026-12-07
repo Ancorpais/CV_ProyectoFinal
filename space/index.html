@@ -10,18 +10,24 @@
         html { background: #fafaf9; color-scheme: light; }
         body { margin: 0 auto; max-width: 1160px; font-family: "Source Sans 3", Arial, sans-serif; }
         gradio-lite { display: block; min-height: 610px; }
+        #cargando { margin: 2rem 1rem; font-size: 1.05rem; color: #444; }
     </style>
 </head>
 <body>
     <noscript>Activa JavaScript para probar el detector en tu navegador.</noscript>
+    <p id="cargando" role="status">Preparamos el detector en tu navegador. La primera visita puede tardar unos 20 segundos…</p>
     <gradio-lite theme="light" eager>
         <gradio-file name="app_navegador.py" url="./app_navegador.py" entrypoint></gradio-file>
         <gradio-file name="app.py" url="./app.py"></gradio-file>
+        <gradio-file name="verificacion.py" url="./verificacion.py"></gradio-file>
+        <gradio-file name="verificador.json" url="./verificador.json"></gradio-file>
+        <gradio-file name="clip_frases.json" url="./clip_frases.json"></gradio-file>
         <gradio-file name="config.json" url="./config.json"></gradio-file>
         <gradio-file name="ejemplo_1.jpg" url="./ejemplos/ejemplo_1.jpg"></gradio-file>
         <gradio-file name="ejemplo_2.jpg" url="./ejemplos/ejemplo_2.jpg"></gradio-file>
         <gradio-file name="modelo.onnx" url="./modelo.onnx"></gradio-file>
         <gradio-file name="url_florence.txt"></gradio-file>
+        <gradio-file name="url_clip.txt"></gradio-file>
     </gradio-lite>
     <script>
         // Resolvemos las rutas desde la página para poder abrirlas dentro del proceso de Gradio Lite.
@@ -29,6 +35,14 @@
             archivo.setAttribute("url", new URL(archivo.getAttribute("url"), document.baseURI).href);
         }
         document.querySelector('[name="url_florence.txt"]').textContent = new URL("./florence_web.mjs", document.baseURI).href;
+        document.querySelector('[name="url_clip.txt"]').textContent = new URL("./clip_web.mjs", document.baseURI).href;
+        // Retiramos el aviso de carga en cuanto Gradio Lite dibuja la interfaz.
+        const aviso = setInterval(() => {
+            if (document.querySelector("gradio-lite .gradio-container")) {
+                document.getElementById("cargando")?.remove();
+                clearInterval(aviso);
+            }
+        }, 300);
     </script>
 </body>
 </html>
