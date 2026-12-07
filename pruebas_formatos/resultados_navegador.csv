@@ -1,0 +1,21 @@
+Archivo,Resultado,Formato detectado,Modo,Detalle
+avif.avif,No se lee,,,UnidentifiedImageError (Pillow 10.2 sin AVIF)
+bmp.bmp,Se lee,BMP,RGB,
+gif_animado.gif,Se lee,GIF,P,Usamos el primer fotograma
+heic.heic,No se lee,,,UnidentifiedImageError (sin soporte HEIF)
+jpeg2000.jp2,No se lee,JPEG2000,,OSError: decoder jpeg2k not available
+jpeg_base.jpg,Se lee,JPEG,RGB,Comprobado con los ejemplos del Space
+jpeg_cmyk.jpg,Se lee,JPEG,CMYK,
+jpeg_exif_girada.jpg,Se lee,JPEG,RGB,La orientación EXIF se corrige
+jpeg_gris.jpg,Se lee,JPEG,L,
+jpeg_progresivo.jpg,Se lee,JPEG,RGB,
+jpeg_truncado.jpg,No se lee,JPEG,,OSError: Truncated File Read
+png_16bits.png,Se lee (antes salía blanca),PNG,I,"Antes de a_rgb() la conversión a RGB recortaba a 255"
+png_paleta.png,Se lee,PNG,P,
+png_rgb.png,Se lee,PNG,RGB,
+png_transparencia.png,Se lee,PNG,RGBA,
+svg_vectorial.svg,No se lee,,,UnidentifiedImageError (no es un mapa de bits)
+tiff.tiff,Se lee,TIFF,RGB,
+webp_con_extension_jpg.jpg,Se lee,WEBP,RGB,Pillow identifica el formato por el contenido
+webp_perdida.webp,Se lee,WEBP,RGB,
+webp_sin_perdida.webp,Se lee,WEBP,RGB,

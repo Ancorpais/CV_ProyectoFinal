@@ -16,8 +16,8 @@ En 413 imágenes reservadas obtenemos **mAP50 0.225** y **mAP50–95 0.087**. Co
 | ¿Qué ocurre al pasar de 36 a 100 épocas máximas? | [Parada temprana y mejores pesos en validación](resultados/comparacion_parada.csv) |
 | ¿Cómo elegimos la confianza mínima? | [Barrido de umbrales en validación](resultados/umbrales_validacion.csv) |
 | ¿Cómo generaliza el detector? | [AP por clase y partición](resultados/ap_por_particion.csv) · [Métricas a umbral fijo](resultados/metricas_umbral_fijo.csv) · [Intervalos por grupo](resultados/incertidumbre_test.csv) |
-| ¿Dónde se equivoca? | [Recuento por imagen y clase en test](resultados/errores_test.csv) · [Sensibilidad por tamaño](resultados/sensibilidad_por_tamano.csv) · [Ejemplos visuales del notebook](https://github.com/Ancorpais/CV_ProyectoFinal/blob/4eb78d4f7556001cf6487d7512794e64a0d86198/Deteccion_fuego_y_humo.ipynb) |
-| ¿Qué detalles de la escena describe Florence? | [Descripciones del notebook ejecutado](https://github.com/Ancorpais/CV_ProyectoFinal/blob/4eb78d4f7556001cf6487d7512794e64a0d86198/Deteccion_fuego_y_humo.ipynb) · [Código de Florence en Python](space/florence.py) |
+| ¿Dónde se equivoca? | [Recuento por imagen y clase en test](resultados/errores_test.csv) · [Sensibilidad por tamaño](resultados/sensibilidad_por_tamano.csv) · [Ejemplos visuales del notebook](https://github.com/Ancorpais/CV_ProyectoFinal/blob/main/Deteccion_fuego_y_humo.ipynb) |
+| ¿Qué detalles de la escena describe Florence? | [Descripciones del notebook ejecutado](https://github.com/Ancorpais/CV_ProyectoFinal/blob/main/Deteccion_fuego_y_humo.ipynb) · [Código de Florence en Python](space/florence.py) |
 
 ## Efecto del máximo de épocas
 
@@ -30,6 +30,10 @@ Elegimos **Ejemplo de fuego**, **Ejemplo de humo** o **Subir una fotografía** e
 Usamos Florence-2-base-ft de Microsoft con la tarea `<DETAILED_CAPTION>` sobre la foto original. Traducimos su salida con el modelo inglés-español de Helsinki-NLP. En el notebook y en Gradio local usamos PyTorch. En el Space usamos versiones ONNX cuantizadas con Transformers.js y procesamos las fotografías en el dispositivo del visitante. La menor precisión numérica puede cambiar la redacción. [Florence-2](https://huggingface.co/microsoft/Florence-2-base-ft) · [Florence para Transformers](https://huggingface.co/florence-community/Florence-2-base-ft) · [Florence para el navegador](https://huggingface.co/onnx-community/Florence-2-base-ft) · [Marian inglés-español](https://huggingface.co/Helsinki-NLP/opus-mt-en-es) · [Marian para el navegador](https://huggingface.co/Xenova/opus-mt-en-es)
 
 En las dos fotos del notebook, Florence describe una pantalla y una escena con una torre. Observamos que omite las llamas y el humo, aunque YOLO marca cajas en esas imágenes. Evaluamos esta ampliación de forma cualitativa con los ejemplos y conservamos las métricas de detección de YOLO para la localización de objetos.
+
+## Distinguir el humo de las nubes y la niebla
+
+Para la detección temprana importa sobre todo no confundir el humo con nubes o niebla. Medimos estas falsas alarmas con **Pyro-SDIS v2.0** (Pyronear, Apache 2.0), que incluye 1.634 falsas alarmas reales de cámaras forestales; excluimos lo que ya estaba en nuestra colección y repartimos las cámaras en una mitad para ajustar y otra para medir. Con el umbral de la demo, YOLO da alguna caja de humo en el 48,0 % de esas imágenes. Un verificador que combina medidas de visión clásica (tamaño, horizonte, contraste, bordes, color y canal oscuro) con CLIP sobre el recorte de cada caja reduce las falsas alarmas en cámaras no vistas: con el 50 % de avisos en fotos con humo, del 31,9 % al 19,5 %. En la demo se activa con la casilla **Verificar el humo**. Quitar la neblina antes de detectar no ayudó. Todo está en la sección 13 del notebook, junto con una celda pendiente que reentrena con estas falsas alarmas como fondos. [Conjunto externo](externo.py) · [Verificador](space/verificacion.py) · [Pyro-SDIS](https://huggingface.co/datasets/pyronear/pyro-sdis)
 
 ## Preparar el entorno con uv
 

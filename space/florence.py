@@ -4,7 +4,7 @@ import os
 from functools import lru_cache
 from pathlib import Path
 
-from PIL import Image, ImageOps
+from PIL import Image
 
 
 TAREA = "<DETAILED_CAPTION>"
@@ -46,8 +46,12 @@ def describir_en_ingles(imagen):
     import torch
 
     # Pedimos una descripción de los píxeles originales antes de dibujar las cajas de YOLO.
+    if __package__:
+        from .app import a_rgb
+    else:
+        from app import a_rgb
     procesador, modelo = cargar_florence()
-    foto = ImageOps.exif_transpose(imagen).convert("RGB")
+    foto = a_rgb(imagen)
     foto.thumbnail((1280, 1280), Image.Resampling.LANCZOS)
     entradas = procesador(text=TAREA, images=foto, return_tensors="pt").to(modelo.device, modelo.dtype)
     with torch.inference_mode():
