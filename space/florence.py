@@ -4,7 +4,7 @@ import os
 from functools import lru_cache
 from pathlib import Path
 
-from PIL import Image, ImageOps
+from PIL import Image
 
 
 TAREA = "<DETAILED_CAPTION>"
@@ -17,15 +17,18 @@ CACHE = os.environ.get("HF_HUB_CACHE") or Path(os.environ.get("HF_HOME", ".traba
 
 @lru_cache(maxsize=1)
 def cargar_florence():
-    # Cargamos los pesos y el procesador públicos una vez, al pedir la primera descripción.
+    # Cargamos los pesos y el procesador públicos al pedir la primera descripción.
     import torch
     from transformers import AutoProcessor, Florence2ForConditionalGeneration
 
     dispositivo = "cuda" if torch.cuda.is_available() else "cpu"
     precision = torch.float16 if dispositivo == "cuda" else torch.float32
-    procesador = AutoProcessor.from_pretrained(FLORENCE, revision=REV_FLORENCE, cache_dir=CACHE, trust_remote_code=False)
+    procesador = AutoProcessor.from_pretrained(
+        FLORENCE, revision=REV_FLORENCE, cache_dir=CACHE, trust_remote_code=False
+    )
     modelo = Florence2ForConditionalGeneration.from_pretrained(
-        FLORENCE, revision=REV_FLORENCE, cache_dir=CACHE, dtype=precision, use_safetensors=True
+        FLORENCE, revision=REV_FLORENCE, cache_dir=CACHE,
+        dtype=precision, use_safetensors=True
     ).to(dispositivo).eval()
     return procesador, modelo
 
@@ -35,31 +38,68 @@ def cargar_traductor():
     # Cargamos el traductor inglés-español cuando ya tenemos una frase que traducir.
     from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
 
-    tokenizer = AutoTokenizer.from_pretrained(TRADUCTOR, revision=REV_TRADUCTOR, cache_dir=CACHE)
+    tokenizer = AutoTokenizer.from_pretrained(
+        TRADUCTOR, revision=REV_TRADUCTOR, cache_dir=CACHE, trust_remote_code=False
+    )
+    # Esta revisión solo ofrece los pesos PyTorch en formato .bin.
+    # Conservamos la carga restringida de pesos y la revisión fijada.
     modelo = AutoModelForSeq2SeqLM.from_pretrained(
-        TRADUCTOR, revision=REV_TRADUCTOR, cache_dir=CACHE, use_safetensors=False, weights_only=True
-    ).eval()
+        TRADUCTOR, revision=REV_TRADUCTOR, cache_dir=CACHE,
+        use_safetensors=False, weights_only=True, trust_remote_code=False
+    ).to("cpu").eval()
     return tokenizer, modelo
 
 
+def _texto_valido(texto, mensaje):
+    """Rechaza valores no textuales o vacíos, sin inventar una descripción."""
+    if not isinstance(texto, str) or not texto.strip():
+        raise ValueError(mensaje)
+    return texto.strip()
+
+
 def describir_en_ingles(imagen):
+    """Describe la imagen original con la misma preparación RGB que YOLO."""
+    if not isinstance(imagen, Image.Image):
+        raise ValueError("Florence necesita una imagen válida de Pillow.")
+
+    # Importación diferida para evitar una dependencia circular al iniciar la app.
+    if __package__:
+        from .app import a_rgb
+    else:
+        from app import a_rgb
+
+    # Validamos y preparamos la fotografía antes de descargar o cargar los pesos.
+    foto = a_rgb(imagen)
+    foto.thumbnail((1280, 1280), Image.Resampling.LANCZOS)
+
     import torch
 
-    # Pedimos una descripción de los píxeles originales antes de dibujar las cajas de YOLO.
     procesador, modelo = cargar_florence()
-    foto = ImageOps.exif_transpose(imagen).convert("RGB")
-    foto.thumbnail((1280, 1280), Image.Resampling.LANCZOS)
-    entradas = procesador(text=TAREA, images=foto, return_tensors="pt").to(modelo.device, modelo.dtype)
+    entradas = procesador(text=TAREA, images=foto, return_tensors="pt")
+    # BatchFeature.to mueve los tensores al dispositivo y convierte los flotantes
+    # a la precisión del modelo, sin convertir los identificadores de tokens.
+    entradas = entradas.to(modelo.device, modelo.dtype)
     with torch.inference_mode():
         ids = modelo.generate(**entradas, max_new_tokens=64, num_beams=1, do_sample=False)
+
     texto = procesador.batch_decode(ids, skip_special_tokens=False)[0]
-    return procesador.post_process_generation(texto, task=TAREA, image_size=foto.size)[TAREA].strip()
+    resultado = procesador.post_process_generation(
+        texto, task=TAREA, image_size=foto.size
+    )
+    if not isinstance(resultado, dict) or TAREA not in resultado:
+        raise ValueError("Florence no devolvió el resultado de la tarea solicitada.")
+    return _texto_valido(resultado[TAREA], "Florence devolvió una descripción vacía o inválida.")
 
 
 def traducir_al_espanol(texto):
+    """Traduce una descripción válida sin ocultar errores de inferencia."""
+    texto = _texto_valido(texto, "No hay una descripción válida para traducir.")
+
     import torch
 
     tokenizer, modelo = cargar_traductor()
+    entradas = tokenizer(texto, return_tensors="pt").to(modelo.device)
     with torch.inference_mode():
-        ids = modelo.generate(**tokenizer(texto, return_tensors="pt"), max_new_tokens=96, num_beams=1, do_sample=False)
-    return tokenizer.decode(ids[0], skip_special_tokens=True).strip()
+        ids = modelo.generate(**entradas, max_new_tokens=96, num_beams=1, do_sample=False)
+    traduccion = tokenizer.decode(ids[0], skip_special_tokens=True)
+    return _texto_valido(traduccion, "El traductor devolvió un texto vacío o inválido.")

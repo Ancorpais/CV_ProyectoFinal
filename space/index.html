@@ -5,30 +5,102 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Detección de fuego y humo con YOLO11</title>
     <link rel="stylesheet" href="./gradio-lite/lite.css">
-    <script type="module" src="./gradio-lite/lite.js"></script>
     <style>
         html { background: #fafaf9; color-scheme: light; }
         body { margin: 0 auto; max-width: 1160px; font-family: "Source Sans 3", Arial, sans-serif; }
         gradio-lite { display: block; min-height: 610px; }
+        gradio-lite:not(:defined) { display: none; }
+        #cargando { margin: 2rem 1rem; font-size: 1.05rem; color: #444; }
+        #recargar { margin: 0 1rem 1rem; font: inherit; cursor: pointer; }
     </style>
 </head>
 <body>
     <noscript>Activa JavaScript para probar el detector en tu navegador.</noscript>
-    <gradio-lite theme="light" eager>
+    <p id="cargando" role="status" hidden></p>
+    <button id="recargar" type="button" hidden>Recargar página</button>
+    <gradio-lite id="demo" theme="light" eager>
         <gradio-file name="app_navegador.py" url="./app_navegador.py" entrypoint></gradio-file>
         <gradio-file name="app.py" url="./app.py"></gradio-file>
+        <gradio-file name="verificacion.py" url="./verificacion.py"></gradio-file>
+        <gradio-file name="verificador.json" url="./verificador.json"></gradio-file>
+        <gradio-file name="clip_frases.json" url="./clip_frases.json"></gradio-file>
         <gradio-file name="config.json" url="./config.json"></gradio-file>
         <gradio-file name="ejemplo_1.jpg" url="./ejemplos/ejemplo_1.jpg"></gradio-file>
         <gradio-file name="ejemplo_2.jpg" url="./ejemplos/ejemplo_2.jpg"></gradio-file>
         <gradio-file name="modelo.onnx" url="./modelo.onnx"></gradio-file>
         <gradio-file name="url_florence.txt"></gradio-file>
+        <gradio-file name="url_clip.txt"></gradio-file>
     </gradio-lite>
     <script>
-        // Resolvemos las rutas desde la página para poder abrirlas dentro del proceso de Gradio Lite.
-        for (const archivo of document.querySelectorAll("gradio-file[url]")) {
-            archivo.setAttribute("url", new URL(archivo.getAttribute("url"), document.baseURI).href);
+        const demo = document.getElementById("demo");
+        const aviso = document.getElementById("cargando");
+        const recargar = document.getElementById("recargar");
+        let temporizador;
+        let finalizado = false;
+
+        // Observamos únicamente la interfaz de la demo, sin sondeo periódico.
+        const observador = new MutationObserver(comprobarInterfaz);
+
+        function detenerSeguimiento() {
+            observador.disconnect();
+            clearTimeout(temporizador);
         }
-        document.querySelector('[name="url_florence.txt"]').textContent = new URL("./florence_web.mjs", document.baseURI).href;
+
+        function comprobarInterfaz() {
+            // La presencia del contenedor no implica que la interfaz esté montada.
+            // Este botón lo crea app_navegador.py; no confirma que YOLO haya
+            // terminado la primera inferencia (la propia demo informa de ello).
+            const montada = Array.from(demo.querySelectorAll("button")).some(
+                boton => boton.textContent.trim().replace(/\s+/g, " ") === "Detectar fuego y humo"
+            );
+            if (montada && !finalizado) {
+                finalizado = true;
+                detenerSeguimiento();
+                aviso.hidden = true;
+                recargar.hidden = true;
+            }
+        }
+
+        function falloInicio(error) {
+            if (finalizado) return;
+            finalizado = true;
+            detenerSeguimiento();
+            console.error("No pudimos iniciar Gradio Lite:", error);
+            aviso.textContent = "No pudimos cargar la interfaz. Comprueba la conexión y vuelve a intentarlo.";
+            aviso.hidden = false;
+            recargar.hidden = false;
+        }
+
+        async function iniciar() {
+            aviso.hidden = false;
+            aviso.textContent = "Preparamos la interfaz en tu navegador. La primera visita requiere descargar modelos y dependencias.";
+            recargar.addEventListener("click", () => window.location.reload());
+
+            // Resolvemos las rutas ANTES de registrar el componente Gradio Lite.
+            // Los archivos Python se montan en Pyodide; los módulos JS se importan
+            // desde sus URL absolutas, incluso si la página se sirve en una subruta.
+            for (const archivo of demo.querySelectorAll("gradio-file[url]")) {
+                archivo.setAttribute("url", new URL(archivo.getAttribute("url"), document.baseURI).href);
+            }
+            demo.querySelector('[name="url_florence.txt"]').textContent =
+                new URL("./florence_web.mjs", document.baseURI).href;
+            demo.querySelector('[name="url_clip.txt"]').textContent =
+                new URL("./clip_web.mjs", document.baseURI).href;
+
+            observador.observe(demo, { childList: true, subtree: true, characterData: true });
+            // Este plazo cambia el mensaje, no cancela la carga ni promete un tiempo.
+            temporizador = setTimeout(() => {
+                if (finalizado) return;
+                aviso.textContent = "La interfaz está tardando en aparecer. Puede seguir cargándose; si el problema persiste, comprueba la conexión o recarga la página.";
+                recargar.hidden = false;
+            }, 45000);
+
+            // La importación se realiza una vez que todos los recursos están definidos.
+            await import(new URL("./gradio-lite/lite.js", document.baseURI).href);
+            comprobarInterfaz();
+        }
+
+        iniciar().catch(falloInicio);
     </script>
 </body>
 </html>

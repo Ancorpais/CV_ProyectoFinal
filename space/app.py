@@ -1,75 +1,16 @@
-"""Probamos en Gradio el detector entrenado en el notebook."""
+            try:
+                clip = modulo_verificacion().clip_recortes(original, cajas_humo)
+                filtradas, descartadas = verificar_humo(original, cajas, clip)
+                nota = nota_verificacion(descartadas)
+                cajas = filtradas
+            except Exception:
+                # Si el componente opcional falla, conservamos las detecciones de YOLO.
+                logging.exception("Fallo en el verificador de humo")
+                nota = (" · Verificación no disponible. "
+                        "Se muestran las detecciones originales de YOLO")
 
-import json
-import logging
-import os
-from functools import lru_cache
-from pathlib import Path
-
-os.environ.setdefault("GRADIO_ANALYTICS_ENABLED", "False")
-
-import gradio as gr
-from PIL import Image, ImageDraw, ImageFont, ImageOps
-
-
-CARPETA = Path(__file__).resolve().parent
-CLASES = ("fuego", "humo")
-COLORES = ("#a83e16", "#186681")
-COLUMNAS = ["Clase", "Confianza", "X mín.", "Y mín.", "X máx.", "Y máx."]
-
-
-@lru_cache(maxsize=1)
-def configuracion():
-    return json.loads((CARPETA / "config.json").read_text(encoding="utf-8"))
-
-
-@lru_cache(maxsize=1)
-def cargar_modelo():
-    # Cargamos una única copia de los pesos para todas las consultas de la página.
-    from ultralytics import YOLO
-
-    modelo = YOLO(str(CARPETA / "modelo.pt"))
-    assert tuple(modelo.names.values()) == CLASES
-    return modelo
-
-
-def marcar(imagen, predicciones):
-    # Dibujamos las coordenadas normalizadas sobre la imagen a su resolución original.
-    salida = imagen.convert("RGB").copy()
-    dibujo = ImageDraw.Draw(salida)
-    ancho, alto = salida.size
-    tamano = max(12, round(max(salida.size) / 50))
-    fuente = ImageFont.load_default(size=tamano)
-    filas = []
-    for clase, confianza, x1, y1, x2, y2 in predicciones:
-        pixeles = [max(0, min(limite-1, round(valor*limite))) for valor, limite in
-                   zip((x1, y1, x2, y2), (ancho, alto, ancho, alto))]
-        izquierda, arriba, derecha, abajo = pixeles
-        color = COLORES[int(clase)]
-        etiqueta = f"{CLASES[int(clase)]} {confianza:.2f}"
-        dibujo.rectangle(pixeles, outline=color, width=max(2, tamano//6))
-        ancho_texto = int(dibujo.textlength(etiqueta, font=fuente)) + 8
-        x = max(0, min(izquierda, ancho - ancho_texto))
-        y = max(0, arriba - tamano - 6)
-        dibujo.rectangle([x, y, x+ancho_texto, y+tamano+5], fill=color)
-        dibujo.text((x+4, y+2), etiqueta, font=fuente, fill="white")
-        filas.append([CLASES[int(clase)], round(float(confianza), 3), izquierda, arriba, derecha, abajo])
-    return salida, filas
-
-
-def detectar(imagen, umbral):
-    if imagen is None:
-        raise gr.Error("Sube una imagen o selecciona uno de los ejemplos.")
-    config = configuracion()
-    original = ImageOps.exif_transpose(imagen).convert("RGB")
-    entrada = original.copy()
-    entrada.thumbnail((config["lado_preparado"],) * 2, Image.Resampling.LANCZOS)
-    resultado = cargar_modelo().predict(entrada, imgsz=config["lado_modelo"], conf=float(umbral),
-                                        iou=config["iou_nms"], max_det=300, rect=False, half=False,
-                                        device="cpu", verbose=False)[0]
-    cajas = resultado.boxes.cpu()
-    predicciones = zip(cajas.cls.int().tolist(), cajas.conf.tolist(), *cajas.xyxyn.numpy().T)
-    return presentar(original, predicciones, umbral)
+    salida, estado, filas = presentar(original, cajas, umbral)
+    return salida, estado.rstrip(".") + nota, filas
 
 
 def presentar(original, predicciones, umbral):
@@ -123,30 +64,38 @@ def crear_demo():
     with gr.Blocks(title="Detección de fuego y humo", analytics_enabled=False) as demo:
         gr.Markdown("# Detección de fuego y humo\nElige un ejemplo o sube una fotografía para localizar llamas y humo con YOLO11 y describir la escena con Florence-2.")
         with gr.Row():
-            entrada = gr.Image(value=str(ejemplo_inicial), type="pil", label="Fotografía", sources=["upload", "clipboard"],
+            entrada = gr.Image(value=str(ejemplo_inicial), type="pil", image_mode=None, label="Fotografía", sources=["upload", "clipboard"],
                                height=335, interactive=True)
             salida = gr.Image(value=anotada, type="pil", format="png", label="Detecciones del modelo", height=335, interactive=False)
         with gr.Row():
             umbral = gr.Slider(0.05, 0.95, value=config["confianza"], step=0.01, label="Confianza mínima",
                               info=f"Elegimos {config['confianza']:.2f} en validación. Baja el umbral para mostrar más cajas.", scale=3)
             boton = gr.Button("Detectar fuego y humo", variant="primary", scale=1)
+        verificar = casilla_verificar()
         estado = gr.Markdown(resumen)
         boton_texto, textos = controles_florence("La primera descripción descarga los modelos. Después reutilizamos la copia local.")
         tarea_texto = boton_texto.click(describir_foto, entrada, textos, api_name="describir", concurrency_limit=1)
         entrada.change(lambda: ("", ""), outputs=textos, cancels=[tarea_texto], queue=False, api_visibility="private")
         tabla = gr.Dataframe(value=detecciones, headers=COLUMNAS, datatype=["str"] + ["number"]*5,
                              label="Coordenadas de YOLO en píxeles de la imagen original", interactive=False)
-        boton.click(detectar, [entrada, umbral], [salida, estado, tabla], api_name="detectar", concurrency_limit=1)
+        boton.click(detectar, [entrada, umbral, verificar], [salida, estado, tabla], api_name="detectar", concurrency_limit=1)
+        verificar.input(detectar, [entrada, umbral, verificar], [salida, estado, tabla], concurrency_limit=1, api_visibility="private")
         # Limpiamos la predicción anterior cuando el usuario cambia la foto o el umbral.
         gr.on(triggers=[entrada.input, umbral.input], fn=lambda: (None, "Pulsa **Detectar fuego y humo** para actualizar el resultado.", []),
               inputs=[], outputs=[salida, estado, tabla], queue=False, api_visibility="private")
-        ejemplos = [[str(CARPETA / e["archivo"]), config["confianza"]] for e in config["ejemplos"]]
-        gr.Examples(examples=ejemplos, inputs=[entrada, umbral], outputs=[salida, estado, tabla],
+        # Al soltar el deslizador recalculamos las cajas sin obligar a pulsar el botón.
+        umbral.release(detectar, [entrada, umbral, verificar], [salida, estado, tabla], concurrency_limit=1, api_visibility="private")
+        # Cada ejemplo reinicia el umbral y desactiva expresamente la verificación.
+        ejemplos = [[str(CARPETA / e["archivo"]), config["confianza"], False]
+                    for e in config["ejemplos"]]
+        gr.Examples(examples=ejemplos, inputs=[entrada, umbral, verificar], outputs=[salida, estado, tabla],
                     fn=detectar, run_on_click=True, cache_examples=False, preload=False,
-                    example_labels=[e["titulo"] for e in config["ejemplos"]], label="Ejemplos del test")
-        gr.Markdown(f"**Proyecto académico** · Evaluamos {config['imagenes_test']} imágenes de test y obtenemos "
-                    f"una mAP50–95 de {config['map_test']:.3f}. Una imagen sin cajas también puede contener un incendio. "
-                    "[Ver el notebook ejecutado en GitHub](https://github.com/Ancorpais/CV_ProyectoFinal/blob/4eb78d4f7556001cf6487d7512794e64a0d86198/Deteccion_fuego_y_humo.ipynb)")
+                    example_labels=[e["titulo"] for e in config["ejemplos"]], label="Ejemplos de detección")
+        gr.Markdown(f"**Proyecto académico** · El detector YOLO original se evaluó con "
+                    f"{config['imagenes_test']} imágenes de test y obtuvo una mAP50–95 de {config['map_test']:.3f}. "
+                    "Esta métrica no corresponde al verificador híbrido. Una imagen sin cajas también puede contener un incendio. "
+                    "[Notebook de referencia de YOLO](https://github.com/Ancorpais/CV_ProyectoFinal/blob/4eb78d4f7556001cf6487d7512794e64a0d86198/Deteccion_fuego_y_humo.ipynb) · "
+                    "[Notebook actualizado en main](https://github.com/Ancorpais/CV_ProyectoFinal/blob/main/Deteccion_fuego_y_humo.ipynb)")
     return demo
 
 
