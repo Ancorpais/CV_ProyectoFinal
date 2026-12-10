@@ -10,7 +10,6 @@ import hashlib
 import io
 import json
 import shutil
-import sys
 import tarfile
 import tempfile
 from pathlib import Path, PurePosixPath
@@ -25,7 +24,8 @@ SITIO = CARPETA / "sitio"
 ARCHIVOS = (
     "index.html", "app.py", "app_navegador.py", "verificacion.py",
     "verificador.json", "florence_web.mjs", "clip_web.mjs",
-    "clip_frases.json", "config.json", "modelo.onnx",
+    "clip_frases.json", "config.json", "modelos.json", "verificador_yolo11n.json",
+    "yolo11s_512.onnx", "yolo11n_512.onnx", "ejemplos/humo_pyro.jpg",
 )
 EJEMPLOS = ("ejemplos/ejemplo_1.jpg", "ejemplos/ejemplo_2.jpg")
 WORKER = "assets/webworker-S4bilnnk.js"
@@ -55,9 +55,10 @@ def comprobar_proyecto(carpeta):
     comprobar_archivos(carpeta, (*ARCHIVOS, *EJEMPLOS))
 
     # Un puntero de Git LFS no contiene los pesos reales de ONNX.
-    with (carpeta / "modelo.onnx").open("rb") as modelo:
-        if modelo.read(128).startswith(b"version https://git-lfs.github.com/spec/v1"):
-            raise ValueError("modelo.onnx es un puntero Git LFS, no el modelo exportado.")
+    for nombre in ("yolo11s_512.onnx", "yolo11n_512.onnx"):
+        with (carpeta / nombre).open("rb") as modelo:
+            if modelo.read(128).startswith(b"version https://git-lfs.github.com/spec/v1"):
+                raise ValueError(f"{nombre} es un puntero Git LFS, no el modelo exportado.")
 
     # Comprobamos la sintaxis de los JSON sin modificar sus valores.
     for nombre in ("config.json", "verificador.json", "clip_frases.json"):
@@ -94,3 +95,53 @@ def extraer_biblioteca(paquete, biblioteca):
                 if not elemento.isfile():
                     raise ValueError("La licencia del paquete no es un archivo regular.")
                 partes = ("LICENSE",)
+            elif elemento.isfile() and ruta.parts[:2] == ("package", "dist") and ruta.suffix != ".map":
+                partes = ruta.parts[2:]
+            else:
+                continue
+            destino = raiz.joinpath(*partes).resolve()
+            if not partes or not destino.is_relative_to(raiz) or destino in escritos:
+                raise ValueError(f"Ruta no válida o duplicada en la distribución: {ruta}")
+            escritos.add(destino)
+            destino.parent.mkdir(parents=True, exist_ok=True)
+            with archivo.extractfile(elemento) as origen, destino.open("xb") as salida:
+                shutil.copyfileobj(origen, salida)
+    comprobar_archivos(biblioteca, ("LICENSE", "lite.js", "lite.css", WORKER))
+
+
+def preparar(carpeta=CARPETA, sitio=SITIO):
+    carpeta, sitio = Path(carpeta).resolve(), Path(sitio).resolve()
+    comprobar_proyecto(carpeta)
+    with tempfile.TemporaryDirectory(prefix=f".{sitio.name}-", dir=sitio.parent) as temporal:
+        nuevo = Path(temporal) / "nuevo"
+        biblioteca = nuevo / "gradio-lite"
+        extraer_biblioteca(descargar_paquete(), biblioteca)
+        worker = biblioteca / WORKER
+        codigo = worker.read_text(encoding="utf-8")
+        original = "await E(s,i,r)"
+        if codigo.count(original) != 1:
+            raise ValueError("No reconocemos el arranque de esta versión de Gradio Lite.")
+        previas = [f"await E(s,i,[{json.dumps(v)}])" for v in VERSIONES]
+        worker.write_text(codigo.replace(original, ",".join([*previas, original])), encoding="utf-8")
+        for nombre in (*ARCHIVOS, *EJEMPLOS):
+            salida = nuevo / nombre
+            salida.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(carpeta / nombre, salida)
+        comprobar_proyecto(nuevo)
+        # Conservamos el sitio anterior fuera del temporal hasta completar el cambio.
+        anterior = sitio.parent / (Path(temporal).name + "-anterior")
+        if sitio.exists():
+            sitio.rename(anterior)
+        try:
+            nuevo.rename(sitio)
+        except OSError:
+            if anterior.exists() and not sitio.exists():
+                anterior.rename(sitio)
+            raise
+        if anterior.exists():
+            shutil.rmtree(anterior)
+    print(f"Preparamos la página, los modelos y los ejemplos en {sitio}.")
+
+
+if __name__ == "__main__":
+    preparar()

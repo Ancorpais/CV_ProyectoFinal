@@ -11,6 +11,9 @@ space/modelo.pt
 space/modelo.onnx
 space/sitio/
 space/modelo.tmp.pt
+space/yolo*.pt
+space/yolo*.onnx
+resultados/reevaluacion_*/yolo*.pt
 space/.cache/
 flagged/
 Entrega_fuego_y_humo.zip

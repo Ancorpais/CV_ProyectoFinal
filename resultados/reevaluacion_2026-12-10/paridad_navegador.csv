@@ -1,0 +1,5 @@
+Ejemplo,Verificador,Estado navegador,Estado Python,Mismo recuento
+Ejemplo de fuego,False,5 detecciones · 2 de fuego · 3 de humo · Umbral 0.10,**5 detecciones** · 2 de fuego · 3 de humo · Umbral 0.10,True
+Ejemplo de fuego,True,"2 detecciones · 2 de fuego · 0 de humo · Umbral 0.10 · Verificación: 3 cajas de humo descartadas como nube, niebla u otro objeto","**2 detecciones** · 2 de fuego · 0 de humo · Umbral 0.10 · Verificación: 3 cajas de humo descartadas como nube, niebla u otro objeto",True
+Ejemplo de humo,False,1 detección · 0 de fuego · 1 de humo · Umbral 0.10,**1 detección** · 0 de fuego · 1 de humo · Umbral 0.10,True
+Ejemplo de humo,True,"Sin detecciones por encima del umbral 0.10 · Verificación: 1 caja de humo descartada como nube, niebla u otro objeto","**Sin detecciones** por encima del umbral 0.10 · Verificación: 1 caja de humo descartada como nube, niebla u otro objeto",True

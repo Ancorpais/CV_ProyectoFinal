@@ -1,0 +1,17 @@
+{
+  "principal": {
+    "nombre": "YOLO11s",
+    "pesos": "yolo11s_512.pt",
+    "onnx": "yolo11s_512.onnx",
+    "sha256": "d4083bea9fc46f89314c13993842c739b7cb7758cfe3b6a979a82126ee6a5f6a",
+    "map_test": 0.11299259636708558
+  },
+  "con_filtro": {
+    "nombre": "YOLO11n + CLIP",
+    "pesos": "yolo11n_512.pt",
+    "onnx": "yolo11n_512.onnx",
+    "sha256": "19cd3245c8b56a3fe8ad6a7c578b74057578f349503bda5b5398943d656b0737",
+    "verificador": "verificador_yolo11n.json",
+    "sha256_verificador": "e5650f205442b0ded517a32945b959488f224e979a4732a113961be7508ee67b"
+  }
+}

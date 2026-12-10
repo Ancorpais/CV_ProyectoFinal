@@ -2,9 +2,9 @@
 
 Proyecto final de visión por computador de Natividad Gutiérrez Sánchez y Ancor Pais Tosco. Entrenamos un detector de dos clases (fuego y humo) a partir de YOLO11n y estudiamos sus errores en fotografías y fotogramas de cámaras forestales. Añadimos una verificación opcional de humo mediante visión clásica y CLIP, y una descripción independiente de la escena con Florence-2 y traducción al español.
 
-[Abrir la demo pública de referencia](https://huggingface.co/spaces/Ancorpais/CV_ProyectoFinal) · [Notebook del proyecto](Deteccion_fuego_y_humo.ipynb) · [Resultados de la entrega](resultados/resumen.json)
+[Abrir la demo de YOLO y Florence](https://huggingface.co/spaces/Ancorpais/CV_ProyectoFinal) · [Notebook del proyecto](Deteccion_fuego_y_humo.ipynb) · [Resultados de la entrega](resultados/resumen.json)
 
-> **Estado de esta revisión.** Conservamos los pesos, los parámetros aprendidos y los resultados históricos de la entrega y del PR. Las correcciones de código no constituyen una nueva evaluación neuronal. Queda pendiente ejecutar el flujo completo revisado con el dataset y los pesos reales, comprobar su equivalencia local/navegador y desplegar esta versión en el Space. El enlace público identifica el despliegue de referencia, no garantiza que contenga estos cambios.
+> **Reevaluación local del 10 de diciembre de 2026.** Volvimos a entrenar los modelos y comparamos sus predicciones sobre las mismas 413 fotos. Al pasar del YOLO11n de la entrega a YOLO11s a 512 píxeles, elevamos la mAP50–95 de 0,0872 a 0,1130. El Space utiliza YOLO11s de forma predeterminada. Como segunda opción ofrecemos YOLO11n con el verificador ajustado para sus propias cajas. [Notebook ejecutado](Deteccion_fuego_y_humo_ejecucion.ipynb) · [Comparación y pruebas externas](resultados/reevaluacion_2026-12-10/README.md)
 >
 > **Alcance:** prototipo académico de apoyo a la revisión humana de fotografías. Puede producir falsas alarmas y omitir fuego o humo; una imagen sin detecciones no descarta un incendio. No está validado para emitir alarmas autónomas ni para vigilancia continua.
 
@@ -12,7 +12,7 @@ Proyecto final de visión por computador de Natividad Gutiérrez Sánchez y Anco
 
 | Componente | Responsabilidad | Implementación |
 | --- | --- | --- |
-| YOLO11n | Detectar cajas de fuego y humo con clase, confianza y coordenadas. | [Aplicación local](space/app.py) · [Aplicación web](space/app_navegador.py) |
+| YOLO11s / YOLO11n | Detectar cajas de fuego y humo con clase, confianza y coordenadas. | [Aplicación local](space/app.py) · [Aplicación web](space/app_navegador.py) |
 | Visión clásica + CLIP | Calcular características de las cajas candidatas de humo y puntuaciones relativas a frases de humo, nubes, niebla y otros elementos. | [Verificación](space/verificacion.py) · [CLIP web](space/clip_web.mjs) · [Embeddings de texto](space/clip_frases.json) |
 | Regresión logística | Combinar las 19 características estandarizadas y decidir qué cajas de humo conservar. | [Parámetros entrenados](space/verificador.json) |
 | Florence-2 + Marian | Describir la fotografía original y traducir del inglés al español, sin utilizar las cajas de YOLO. | [Florence local](space/florence.py) · [Florence web](space/florence_web.mjs) |
@@ -120,7 +120,7 @@ Se obtuvieron 95 avisos menos en negativos difíciles y 17 avisos menos en imág
 
 El experimento anterior permite candidatos desde confianza YOLO 0,05. La demo, en cambio, aplica primero su selector de confianza (0,10 por defecto) y después el verificador opcional. **No se ha demostrado que la demo reproduzca las tasas anteriores.** El umbral 0,0932756 pertenece a la regresión logística, no al selector de YOLO.
 
-El nuevo notebook incorpora una evaluación al umbral real y un anexo para comprobar los pesos de la entrega sin entrenar de nuevo. Los resultados históricos siguen en [verificacion_externa.csv](resultados/verificacion_externa.csv). No se han recalculado con el código revisado.
+En la reevaluación aplicamos el umbral real de la demo a los pesos de la entrega y a los nuevos. Utilizamos el mismo reparto externo revisado en ambas pruebas. [Comparación actual](resultados/reevaluacion_2026-12-10/README.md) · [Resultados históricos](resultados/verificacion_externa.csv)
 
 La separación A/B evita compartir identificadores de cámara entre ajuste y prueba del verificador; no garantiza independencia respecto al entrenamiento previo de YOLO ni elimina todas las duplicidades perceptuales. La muestra externa revisada puede diferir de la histórica por las validaciones adicionales. Los parámetros no se deben retocar manualmente: si cambia YOLO, CLIP, las frases o las características, hay que volver a ajustar y evaluar el verificador.
 
@@ -136,33 +136,20 @@ uv sync --locked
 
 La versión de Python fijada es 3.11.15 (`.python-version`). `pyproject.toml` selecciona las ruedas de PyTorch 2.12.1 y torchvision 0.27.1 con CUDA 13.2 para Windows x64, y CPU para Linux. El grupo `entreno` se instala por defecto; `exportacion` añade ONNX. La detección YOLO local utiliza CPU; Florence-2 selecciona CUDA si está disponible y el traductor se ejecuta en CPU. [Dependencias](pyproject.toml) · [Bloqueo de versiones](uv.lock) · [Índices PyTorch](https://docs.astral.sh/uv/guides/integration/pytorch/)
 
-**Pendiente de integrar en las dependencias de entrenamiento:** el PR incorpora lectura Parquet y regresión logística, pero el `pyproject.toml` y `uv.lock` revisados aún no incluyen `pyarrow` ni `scikit-learn`. Antes de ejecutar la sección externa del notebook, el mantenedor debe añadirlos, revisar los cambios del bloqueo y validar el entorno:
-
-```console
-uv add --group entreno pyarrow scikit-learn
-uv sync --locked
-```
-
-Este paso modifica el proyecto y su bloqueo; no es necesario para limitarse a utilizar el detector. Una vez incorporadas y validadas esas dependencias, basta con `uv sync --locked` en nuevas copias. No se han resuelto ni comprobado aquí las versiones nuevas de esas dependencias.
+Con `uv sync --locked` instalamos también `pyarrow` para leer las imágenes de Pyro-SDIS en Parquet y `scikit-learn` para ajustar y evaluar el verificador de humo. Ambas dependencias forman parte del grupo `entreno`.
 
 ## Probar el modelo en local
 
-Los pesos binarios no se versionan en GitHub. Si no disponemos de `space/modelo.pt` de la entrega, podemos obtenerlo desde el Space de referencia. El ZIP de entrega original puede incluirlo; comprobamos primero que exista.
+Descargamos del Space los dos detectores de la demo. También recuperamos `modelo.pt` si queremos repetir la comparación histórica del notebook. Podemos comprobar la identidad de cada versión con las huellas publicadas. [Manifiesto de la demo](space/modelos.json) · [Configuración histórica](space/config.json)
 
 ```console
-uv run --locked hf download Ancorpais/CV_ProyectoFinal modelo.pt --repo-type space --local-dir space
-```
-
-Antes de cargar el checkpoint, comprobamos que su SHA-256 coincide con `space/config.json` (huella histórica: `2829f4e2f84605703903c9ce4d67b5af996a7c740a02a18e61cdf451237a6376`). Si no coincide, no utilizar ese fichero: recuperar el artefacto de la entrega correspondiente. Solo cargar pesos de procedencia confiable.
-
-```console
-uv run --locked python -c "import hashlib,json,pathlib; p=pathlib.Path('space'); h=hashlib.sha256((p/'modelo.pt').read_bytes()).hexdigest(); assert h==json.loads((p/'config.json').read_text(encoding='utf-8'))['sha256'], 'SHA-256 no coincide'; print(h)"
+uv run --locked hf download Ancorpais/CV_ProyectoFinal yolo11s_512.pt yolo11n_512.pt modelo.pt --repo-type space --local-dir space
 uv run --locked python -m space.app
 ```
 
 Abrimos la dirección local indicada por Gradio. Elegimos un ejemplo o subimos una fotografía, ajustamos **Confianza mínima** (0,05–0,95) y pulsamos **Detectar fuego y humo**. La tabla muestra clase, confianza de YOLO y coordenadas sobre la fotografía original orientada.
 
-La casilla **Aplicar verificación adicional del humo** está desactivada por defecto. Al activarla, únicamente se verifican las cajas de humo; si no existen, no se carga CLIP. Si la verificación falla, se muestran las cajas originales de YOLO junto con un aviso. Una caja descartada no es una confirmación de nube o niebla; puede contener humo real. La confianza de las cajas conservadas sigue siendo la de YOLO, no la puntuación logística.
+Con **Usar YOLO11n con filtro de humo (CLIP)** cambiamos del YOLO11s principal al YOLO11n reentrenado y comprobamos las cajas de humo con su verificador. La confianza de las cajas conservadas es la que asigna YOLO.
 
 Las descargas opcionales de modelos se realizan al primer uso. Los módulos Python consultan `HF_HUB_CACHE` o, en su defecto, `HF_HOME` y la carpeta de caché por defecto `.trabajo/florence-hf/hub`. Los tamaños y tiempos efectivos dependen de las versiones y del entorno; no se garantiza una duración fija.
 
@@ -180,7 +167,7 @@ En las dos fotos de ejemplo, Florence describe una pantalla y una escena con una
 
 El Space de referencia utiliza Gradio Lite 5.45.0. El navegador ejecuta Pyodide, YOLO exportado a ONNX y, opcionalmente, CLIP visual Q4 y Florence/Marian cuantizados. El procesamiento de imágenes se realiza en el dispositivo del visitante; se necesita conectividad para la carga inicial de bibliotecas y pesos externos. La equivalencia numérica y las decisiones del verificador Q4 frente a PyTorch siguen pendientes de validación.
 
-Partimos de `space/modelo.pt` de la entrega, con su huella verificada. La exportación usa resolución 512, lote 1, opset 17, NMS incorporado, confianza mínima 0,05 y un máximo de 300 detecciones. El script comprueba la huella de los pesos y valida la estructura ONNX.
+Exportamos los dos detectores de `space/modelos.json` a resolución 512, lote 1 y opset 17, con NMS y confianza mínima 0,05. Verificamos las huellas de los pesos, el emparejamiento del verificador y la estructura de ambos ONNX.
 
 ```console
 uv run --locked --group exportacion python exportar_modelo_web.py
@@ -190,7 +177,7 @@ uv run --locked python -m http.server 8000 --bind 127.0.0.1 --directory space/si
 
 Abrimos [http://127.0.0.1:8000](http://127.0.0.1:8000). La preparación verifica mediante SHA-512 la distribución de Gradio Lite, aplica el parche de dependencias de arranque y construye `space/sitio/` en una carpeta temporal antes de sustituir el sitio. No ejecutar dos preparaciones simultáneamente y detener el servidor durante la reconstrucción. Si falta un recurso o se detecta un puntero Git LFS en lugar del ONNX, el proceso se interrumpe.
 
-Para publicar la revisión hay que desplegar los recursos estáticos generados y conservar el README con la cabecera YAML del Space (`sdk: static`, `app_file: index.html`). No usar el README raíz como sustituto del [README del Space](space/README.md), ni omitir la licencia de Gradio Lite. La carpeta generada `space/sitio/` está excluida de Git. La publicación y las pruebas reales en navegador quedan pendientes.
+Para publicar la revisión hay que desplegar los recursos estáticos generados y conservar el README con la cabecera YAML del Space (`sdk: static`, `app_file: index.html`). No usar el README raíz como sustituto del [README del Space](space/README.md), ni omitir la licencia de Gradio Lite. La carpeta generada `space/sitio/` está excluida de Git. Probamos localmente la página en Chrome con dos ejemplos y los pesos de la entrega. Con el filtro activado y desactivado obtuvimos los mismos recuentos por clase que en Python en los cuatro casos. [Comprobaciones en el navegador](resultados/reevaluacion_2026-12-10/paridad_navegador.csv)
 
 [Exportar detector](exportar_modelo_web.py) · [Preparar página](space/preparar_lite.py) · [Entrada HTML](space/index.html) · [Gradio Lite](https://huggingface.co/blog/gradio-lite) · [CLIP web](https://huggingface.co/Xenova/clip-vit-base-patch32)
 
@@ -198,7 +185,7 @@ Para publicar la revisión hay que desplegar los recursos estáticos generados y
 
 La batería de [pruebas_formatos](pruebas_formatos/README.md) parte de una misma fotografía de humo y genera variantes JPEG, PNG, WebP, TIFF, GIF y otros formatos, con casos negativos deliberados. La lectura depende de los códecs de Pillow en cada entorno. La recompresión, la profundidad de bits y la conversión de color pueden cambiar los píxeles y la confianza de YOLO; una sola fotografía no basta para evaluar la robustez del detector a todos los formatos.
 
-El tratamiento de imágenes corrige EXIF y usa el rango nominal conocido de las imágenes enteras de hasta 16 bits, en lugar de inferir la profundidad efectiva a partir del máximo observado. Las imágenes de coma flotante o profundidades no admitidas requieren conversión previa. Un TIFF con 12 bits efectivos almacenados en 16 puede necesitar `a_rgb(imagen, bits_efectivos=12)` si conocemos esa información; el selector de la demo no expone ese parámetro.
+En la aplicación Python corregimos la orientación EXIF. En modos enteros, si el valor máximo supera 255, dividimos por 257 antes de convertir a RGB. Al probar los TIFF de 32 bits vimos que la aplicación los abrió, pero el de coma flotante quedó negro. Con el TIFF de 12 bits efectivos guardado en 16, el brillo medio bajó de 247 a 6 y perdimos la detección de humo de la foto base. [Resultados por formato](resultados/reevaluacion_2026-12-10/formatos_25_yolo.csv)
 
 Podemos generar una batería ampliada (hasta 25 variantes) en una carpeta nueva y comprobarla sin cargar YOLO:
 
@@ -223,7 +210,7 @@ AVIF, HEIF y JPEG 2000 pueden depender de códecs opcionales; el generador infor
 uv run --locked jupyter lab Deteccion_fuego_y_humo.ipynb
 ```
 
-El notebook conserva las salidas históricas y permite consultar la primera celda de lectura rápida de resultados sin dataset ni pesos. Las celdas nuevas sin salida necesitan ejecución y validación. Para probar una foto sin entrenar, utilizar la celda «Probamos otra fotografía sin repetir el entrenamiento» después de descargar y verificar los pesos de `space/`.
+El notebook de referencia conserva las salidas históricas. Para consultar las salidas nuevas abrimos la [copia ejecutada](Deteccion_fuego_y_humo_ejecucion.ipynb). Para probar una foto sin entrenar, podemos utilizar la celda «Probamos otra fotografía sin repetir el entrenamiento» después de descargar y verificar los pesos de `space/`.
 
 ### Reevaluar la cascada de la entrega sin entrenar
 
@@ -233,7 +220,7 @@ En el anexo final «Reevaluar la cascada publicada sin volver a entrenar», acti
 
 Colocamos la colección original en `datasets/` junto al notebook o indicamos su ubicación mediante `FUEGO_DATOS`. Debe contener `data.yaml` y `train`, `valid`, `test`, con subdirectorios `images` y `labels`. Para reproducir las cifras históricas se necesita la colección local completa de la entrega; el subconjunto Roboflow por sí solo no es suficiente.
 
-Una vez incorporadas las dependencias de entrenamiento pendientes, abrimos JupyterLab y ejecutamos desde la raíz. Se comprueba la huella de los pesos base oficiales, se auditan las anotaciones, se agrupan escenas y se construye una partición independiente. Se necesitan espacio en disco, tiempo de cómputo y conexión para descargar pesos y datos externos; es aconsejable disponer de GPU compatible para los entrenamientos.
+Tras `uv sync --locked`, abrimos JupyterLab desde la raíz del proyecto. Verificamos las huellas de los pesos iniciales, auditamos las anotaciones y mantenemos juntos los grupos de escenas al repartir las imágenes. Para repetir todos los experimentos utilizamos una GPU y necesitamos acceso a los pesos de partida y a Pyro-SDIS.
 
 Los parámetros `EJECUTAR_VARIANTES = False` y `EJECUTAR_FONDOS = False` mantienen desactivados los dos experimentos adicionales. `EVALUAR_DEMO_EXACTA = True` activa la comprobación local de la cascada durante la ejecución principal. La evaluación externa no es una prueba rápida.
 
@@ -260,7 +247,7 @@ El módulo `externo.py` utiliza cachés vinculadas a la procedencia de los datos
 
 ## Código y pesos del modelo
 
-En [GitHub](https://github.com/Ancorpais/CV_ProyectoFinal) conservamos el código, el notebook, el bloqueo y las evidencias históricas. En el [Space de referencia](https://huggingface.co/spaces/Ancorpais/CV_ProyectoFinal) se publicaron los [pesos PyTorch](https://huggingface.co/spaces/Ancorpais/CV_ProyectoFinal/blob/main/modelo.pt) y [ONNX](https://huggingface.co/spaces/Ancorpais/CV_ProyectoFinal/blob/main/modelo.onnx). Comprobar la huella registrada de los pesos antes de utilizarlos.
+Publicamos el código y los dos notebooks en GitHub. En Hugging Face conservamos YOLO11s, el YOLO11n con su verificador y `modelo.pt` de la entrega histórica. [Notebook ejecutado](https://github.com/Ancorpais/CV_ProyectoFinal/blob/main/Deteccion_fuego_y_humo_ejecucion.ipynb) · [Space](https://huggingface.co/spaces/Ancorpais/CV_ProyectoFinal) · [Pesos principales](https://huggingface.co/spaces/Ancorpais/CV_ProyectoFinal/blob/main/yolo11s_512.pt)
 
 Para mantener la aplicación Python, `space/requirements-uv.txt` contiene las dependencias de inferencia exportadas del bloqueo. Si se modifican las dependencias, el mantenedor revisa el nuevo `uv.lock` y vuelve a exportar:
 

@@ -384,7 +384,8 @@ def clip_recortes(foto, cajas, *, tamano_lote=LOTE_CLIP):
 
 
 @lru_cache(maxsize=1)
-def modelo_verificador():
-    modelo = json.loads(ARCHIVO_MODELO.read_text(encoding="utf-8"))
+def modelo_verificador(archivo=None):
+    ruta = ARCHIVO_MODELO if archivo is None else Path(archivo)
+    modelo = json.loads(ruta.read_text(encoding="utf-8"))
     _parametros_modelo(modelo, completo=True)
     return modelo

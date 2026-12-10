@@ -257,6 +257,7 @@ def construir(carpeta, auditoria, semilla=42, *, revision=None):
         provisional = Path(temporal) / "img"
         provisional.mkdir()
         filas, vistos, por_hash = [], set(), {}
+        descartes, repetidas, conflictos = [], [], set()
         for fichero in FICHEROS:
             ruta = hf_hub_download(REPOSITORIO, f"data/{fichero}.parquet", repo_type="dataset", revision=rev)
             for lote in ParquetFile(ruta).iter_batches(batch_size=64, columns=["image_name", "image", "annotations", "partner", "camera", "date"]):
@@ -276,7 +277,12 @@ def construir(carpeta, auditoria, semilla=42, *, revision=None):
                     if dia != (f"{partner}_{camera}".casefold(), fecha[:10]):
                         raise ValueError(f"Nombre y metadatos camara/dia incoherentes: {t}")
                     anotaciones = f["annotations"]
-                    humo = bool(_referencias(anotaciones))
+                    try:
+                        humo = bool(_referencias(anotaciones))
+                    except ValueError as error:
+                        # Apartamos la foto completa para no convertir una anotación inválida en fondo.
+                        descartes.append({"tallo": t, "split_pyro": fichero.split("-")[0], "motivo": str(error)})
+                        continue
                     datos = f["image"]["bytes"]
                     if not isinstance(datos, bytes) or not datos:
                         raise ValueError(f"Imagen sin bytes: {t}")
@@ -290,13 +296,21 @@ def construir(carpeta, auditoria, semilla=42, *, revision=None):
                     anterior = por_hash.get(h)
                     if anterior is not None:
                         if anterior != (partner, camera, anotaciones):
-                            raise ValueError(f"Contenido duplicado con metadatos o etiquetas incompatibles: {t}")
+                            conflictos.add(h)
+                        repetidas.append((t, fichero.split("-")[0], h))
                         continue
                     por_hash[h] = (partner, camera, anotaciones)
                     (provisional / f"{t}.jpg").write_bytes(datos)
                     filas.append(dict(tallo=t, humo=humo, annotations=anotaciones, partner=partner, camera=camera,
                                       date=fecha, split_pyro=fichero.split("-")[0], sha256=h, revision=rev, dia=dia))
-        todas = pd.DataFrame(filas)
+        # Excluimos también la primera copia cuando dos anotaciones discrepan sobre los mismos píxeles.
+        motivo_conflicto = "Copias idénticas con anotaciones o metadatos distintos"
+        for fila in filas:
+            if fila["sha256"] in conflictos:
+                descartes.append({"tallo": fila["tallo"], "split_pyro": fila["split_pyro"], "motivo": motivo_conflicto})
+        for t, split, h in repetidas:
+            descartes.append({"tallo": t, "split_pyro": split, "motivo": motivo_conflicto if h in conflictos else "Copia idéntica"})
+        todas = pd.DataFrame(fila for fila in filas if fila["sha256"] not in conflictos)
         if todas.empty or todas.humo.nunique() != 2:
             raise ValueError("La seleccion externa no contiene ambas clases.")
         # Conservamos el orden de grupos y el muestreo historico; sin groupby.apply.
@@ -317,6 +331,8 @@ def construir(carpeta, auditoria, semilla=42, *, revision=None):
         # Publicamos primero las imagenes y despues el manifiesto verificado.
         provisional.replace(carpeta / "img")
         try:
+            registro = pd.DataFrame(descartes, columns=["tallo", "split_pyro", "motivo"])
+            _escribir(carpeta / "exclusiones_anotaciones.csv", registro.to_csv(index=False).encode("utf-8"))
             _guardar_cache(manifiesto, muestra.to_csv(index=False).encode("utf-8"), clave)
         except BaseException:
             manifiesto.unlink(missing_ok=True)

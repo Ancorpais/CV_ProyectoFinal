@@ -1,0 +1,26 @@
+Archivo,Formato detectado,Modo,Tamaño tras EXIF,Brillo medio antes,Brillo medio ahora,Cajas,Confianza humo,Error,Resultado,Etapa error,Error conversión anterior,Cajas fuego,Cajas humo,Umbral YOLO
+avif.avif,AVIF,RGB,640×360,111.0,111.0,1.0,0.342,,OK,,,0.0,1.0,0.1
+bmp.bmp,BMP,RGB,640×360,111.0,111.0,1.0,0.15,,OK,,,0.0,1.0,0.1
+gif_animado.gif,GIF,P,640×360,111.0,111.0,2.0,0.142,,OK,,,0.0,2.0,0.1
+heic.heic,HEIF,RGB,640×360,111.0,111.0,1.0,0.147,,OK,,,0.0,1.0,0.1
+jpeg2000.jp2,JPEG2000,RGB,640×360,111.0,111.0,1.0,0.15,,OK,,,0.0,1.0,0.1
+jpeg_base.jpg,JPEG,RGB,640×360,111.0,111.0,1.0,0.147,,OK,,,0.0,1.0,0.1
+jpeg_cmyk.jpg,JPEG,CMYK,640×360,111.0,111.0,1.0,0.142,,OK,,,0.0,1.0,0.1
+jpeg_exif_girada.jpg,JPEG,RGB,640×360,111.0,111.0,2.0,0.169,,OK,,,0.0,2.0,0.1
+jpeg_gris.jpg,JPEG,L,640×360,111.0,111.0,1.0,0.132,,OK,,,0.0,1.0,0.1
+jpeg_progresivo.jpg,JPEG,RGB,640×360,111.0,111.0,1.0,0.147,,OK,,,0.0,1.0,0.1
+jpeg_truncado.jpg,JPEG,RGB,,,,,,OSError: image file is truncated (64 bytes not processed),ERROR_LECTURA,lectura,,,,0.1
+png_16bits.png,PNG,I;16,640×360,255.0,111.0,1.0,0.128,,OK,,,0.0,1.0,0.1
+png_16bits_rango_bajo.png,PNG,I;16,640×360,111.0,111.0,1.0,0.128,,OK,,,0.0,1.0,0.1
+png_paleta.png,PNG,P,640×360,111.0,111.0,2.0,0.142,,OK,,,0.0,2.0,0.1
+png_rgb.png,PNG,RGB,640×360,111.0,111.0,1.0,0.15,,OK,,,0.0,1.0,0.1
+png_transparencia.png,PNG,RGBA,640×360,111.0,111.0,1.0,0.15,,OK,,,0.0,1.0,0.1
+svg_vectorial.svg,,,,,,,,UnidentifiedImageError: cannot identify image file 'C:\\Users\\apaitos\\Desktop\\Proyectos\\MasterIA\\Master_IAAvanzada\\CV\\ProyectoFinal\\.trabajo\\revision-metricas-20261210\\formatos_completos\\svg_vectorial.svg',ERROR_LECTURA,lectura,,,,0.1
+tiff.tiff,TIFF,RGB,640×360,111.0,111.0,1.0,0.15,,OK,,,0.0,1.0,0.1
+tiff_16bits.tiff,TIFF,I;16,640×360,255.0,111.0,1.0,0.128,,OK,,,0.0,1.0,0.1
+tiff_16bits_12efectivos.tiff,TIFF,I;16,640×360,247.0,6.0,0.0,,,OK,,,0.0,0.0,0.1
+tiff_32bits_entero.tiff,TIFF,I,640×360,30.0,30.0,0.0,,,OK,,,0.0,0.0,0.1
+tiff_float32.tiff,TIFF,F,640×360,0.0,0.0,0.0,,,OK,,,0.0,0.0,0.1
+webp_con_extension_jpg.jpg,WEBP,RGB,640×360,111.0,111.0,1.0,0.134,,OK,,,0.0,1.0,0.1
+webp_perdida.webp,WEBP,RGB,640×360,111.0,111.0,1.0,0.134,,OK,,,0.0,1.0,0.1
+webp_sin_perdida.webp,WEBP,RGB,640×360,111.0,111.0,1.0,0.15,,OK,,,0.0,1.0,0.1

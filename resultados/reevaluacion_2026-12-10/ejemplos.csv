@@ -1,0 +1,5 @@
+Foto,Detector,fuego,humo,Confianza
+ejemplos/ejemplo_1.jpg,YOLO11n de la entrega,2,3,0.1
+ejemplos/ejemplo_1.jpg,YOLO11s a 512,2,1,0.1
+ejemplos/ejemplo_2.jpg,YOLO11n de la entrega,0,1,0.1
+ejemplos/ejemplo_2.jpg,YOLO11s a 512,0,0,0.1

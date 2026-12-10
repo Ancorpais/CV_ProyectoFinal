@@ -1,0 +1,5 @@
+Referencia,Comparación,Medida,Diferencia pp,IC 95 inferior pp,IC 95 superior pp
+YOLO11n de la entrega,YOLO11s a 512,Avisos en fotos con humo,6.746987951807229,0.4923437592735475,13.081508902616276
+YOLO11n reentrenado,YOLO11n reentrenado con filtro,Avisos en fotos con humo,-11.325301204819278,-14.821783186516624,-7.509634387351783
+YOLO11n de la entrega,YOLO11s a 512,Falsas alarmas,-3.5182679296346415,-8.45721944197353,1.7714079788062949
+YOLO11n reentrenado,YOLO11n reentrenado con filtro,Falsas alarmas,-22.73342354533153,-26.68768058579062,-18.137980520717143
