@@ -4,7 +4,7 @@ Proyecto final de visión por computador de Natividad Gutiérrez Sánchez y Anco
 
 [Abrir la demo de YOLO y Florence](https://huggingface.co/spaces/Ancorpais/CV_ProyectoFinal) · [Notebook del proyecto](Deteccion_fuego_y_humo.ipynb) · [Resultados de la entrega](resultados/resumen.json)
 
-> **Reevaluación local del 10 de diciembre de 2026.** Volvimos a entrenar los modelos y comparamos sus predicciones sobre las mismas 413 fotos. Al pasar del YOLO11n de la entrega a YOLO11s a 512 píxeles, elevamos la mAP50–95 de 0,0872 a 0,1130. El Space utiliza YOLO11s de forma predeterminada. Como segunda opción ofrecemos YOLO11n con el verificador ajustado para sus propias cajas. [Notebook ejecutado](Deteccion_fuego_y_humo_ejecucion.ipynb) · [Comparación y pruebas externas](resultados/reevaluacion_2026-12-10/README.md)
+> **Reevaluación local del 10 de diciembre de 2026.** Volvimos a entrenar los modelos y comparamos sus predicciones sobre las mismas 413 fotos. Al pasar del YOLO11n de la entrega a YOLO11s a 512 píxeles, elevamos la mAP50–95 de 0,0872 a 0,1130. El Space abre con YOLO11s sin filtro y permite comparar la misma foto con YOLO11s + CLIP o con el filtro de humo de YOLO11n. [Notebook ejecutado](Deteccion_fuego_y_humo_ejecucion.ipynb) · [Comparación y pruebas externas](resultados/reevaluacion_2026-12-10/README.md)
 >
 > **Alcance:** prototipo académico de apoyo a la revisión humana de fotografías. Puede producir falsas alarmas y omitir fuego o humo; una imagen sin detecciones no descarta un incendio. No está validado para emitir alarmas autónomas ni para vigilancia continua.
 
@@ -53,6 +53,16 @@ Una fotografía es positiva si tiene al menos una anotación de fuego o humo; el
 Enviaríamos a revisión 270 de las 413 fotos. La sensibilidad de aviso por imagen es 73,3 % (231/315), pero en 89 de las 231 fotos positivas señaladas ninguna caja acierta a la vez clase y posición. El 39,8 % de los fondos recibe algún aviso (39/98). Estas tasas dependen de la composición del test y no miden falsas alarmas por hora.
 
 La caída de mAP entre entrenamiento y test, el bajo recall de humo y la concentración del test en pocas ubicaciones limitan la generalización. Una cámara (`sdis-07_marguerite`) aporta 209 de las 413 fotos de test y 83 de sus 98 fondos.
+
+## ¿Qué aporta CLIP a las cajas de YOLO11s?
+
+En el [notebook ejecutado](Deteccion_fuego_y_humo_ejecucion.ipynb) probamos también CLIP como segunda lectura de las cajas de **YOLO11s**, tanto para fuego como para humo. Admitimos propuestas desde 0,05, fijamos los cortes usando 388 fotos de validación y comparamos cuatro configuraciones en las mismas 413 fotos de prueba. Frente al detector publicado a 0,10, con CLIP pasamos del 28,27 % al 28,57 % de precisión global y del 40,81 % al 39,58 % de sensibilidad. Para humo evitamos 66 cajas falsas a costa de perder siete aciertos. Conservamos YOLO11s como detector principal de la demo. [Métricas por clase](resultados/clip_yolo11s/metricas.csv) · [Umbrales por clase](resultados/clip_yolo11s/umbrales.csv) · [Intervalos por grupo de escenas](resultados/clip_yolo11s/intervalos_test.csv)
+
+Podemos repetir la evaluación con los [pesos publicados](https://huggingface.co/spaces/Ancorpais/CV_ProyectoFinal/blob/main/yolo11s_512.pt) en `space/yolo11s_512.pt` y la carpeta de un experimento que contenga el reparto de la entrega (`dataset/val`, `dataset/test` y `resultados/particiones.csv`). En la primera ejecución necesitamos los pesos de CLIP de la revisión fijada en `space/verificacion.py`.
+
+```console
+uv run --locked python evaluar_clip_yolo11s.py .trabajo/experimento-84dac6a2db
+```
 
 ## Qué podemos comprobar
 
@@ -149,7 +159,7 @@ uv run --locked python -m space.app
 
 Abrimos la dirección local indicada por Gradio. Elegimos un ejemplo o subimos una fotografía, ajustamos **Confianza mínima** (0,05–0,95) y pulsamos **Detectar fuego y humo**. La tabla muestra clase, confianza de YOLO y coordenadas sobre la fotografía original orientada.
 
-Con **Usar YOLO11n con filtro de humo (CLIP)** cambiamos del YOLO11s principal al YOLO11n reentrenado y comprobamos las cajas de humo con su verificador. La confianza de las cajas conservadas es la que asigna YOLO.
+Abrimos la demo en **YOLO11s sin filtro**. Al elegir **YOLO11s con CLIP** conservamos la fotografía y los pesos de YOLO11s y calculamos una puntuación combinada para fuego y humo. Usamos las propuestas desde 0,05 y los dos cortes fijados en validación. En ese modo el deslizador queda desactivado. Con **YOLO11n con filtro de humo (CLIP)** cambiamos al YOLO11n reentrenado y comprobamos sus cajas de humo con su propio verificador. [Resultados de YOLO11s con CLIP](resultados/clip_yolo11s/metricas.csv)
 
 Las descargas opcionales de modelos se realizan al primer uso. Los módulos Python consultan `HF_HUB_CACHE` o, en su defecto, `HF_HOME` y la carpeta de caché por defecto `.trabajo/florence-hf/hub`. Los tamaños y tiempos efectivos dependen de las versiones y del entorno; no se garantiza una duración fija.
 
@@ -171,6 +181,7 @@ Exportamos los dos detectores de `space/modelos.json` a resolución 512, lote 1 
 
 ```console
 uv run --locked --group exportacion python exportar_modelo_web.py
+uv run --locked python -m space.clip_detecciones
 uv run --locked python space/preparar_lite.py
 uv run --locked python -m http.server 8000 --bind 127.0.0.1 --directory space/sitio
 ```

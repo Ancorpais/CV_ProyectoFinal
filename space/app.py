@@ -15,7 +15,10 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 CARPETA = Path(__file__).resolve().parent
 CLASES = ("fuego", "humo")
 COLORES = ("#a83e16", "#186681")
-COLUMNAS = ["Clase", "Confianza", "X mín.", "Y mín.", "X máx.", "Y máx."]
+COLUMNAS = ["Clase", "Puntuación", "X mín.", "Y mín.", "X máx.", "Y máx."]
+SIN_CLIP = "YOLO11s sin filtro"
+CON_CLIP_S = "YOLO11s con CLIP"
+CON_CLIP_N = "YOLO11n con filtro de humo (CLIP)"
 
 
 @lru_cache(maxsize=1)
@@ -26,6 +29,31 @@ def configuracion():
 @lru_cache(maxsize=1)
 def modelos_demo():
     return json.loads((CARPETA / "modelos.json").read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=1)
+def config_clip_s():
+    return json.loads((CARPETA / "clip_yolo11s.json").read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=1)
+def capa_clip_s():
+    if __package__:
+        from .clip_detecciones import CapaCLIP
+    else:
+        from clip_detecciones import CapaCLIP
+    return CapaCLIP()
+
+
+def presentar_fusion(original, revisadas):
+    config = config_clip_s()
+    cortes = config["umbrales"]
+    conservadas = [caja for caja in revisadas if caja[1] >= cortes[caja[0]]]
+    anotada, filas = marcar(original, conservadas)
+    fuegos = sum(fila[0] == "fuego" for fila in filas)
+    estado = (f"**{len(filas)} cajas** · {fuegos} de fuego · {len(filas)-fuegos} de humo · {CON_CLIP_S}"
+              f" · Propuestas YOLO ≥ {config['propuestas']:.2f} · Cortes CLIP: fuego {cortes[0]:.4f}, humo {cortes[1]:.4f}")
+    return anotada, estado, filas
 
 
 @lru_cache(maxsize=3)
@@ -118,8 +146,8 @@ def nota_verificacion(descartadas):
 
 def casilla_verificar(publicados=False):
     if publicados:
-        return gr.Checkbox(value=False, label="Usar YOLO11n con filtro de humo (CLIP)",
-                           info="Por defecto usamos YOLO11s. Esta opción cambia al YOLO11n reentrenado y revisa sus cajas de humo.")
+        return gr.Radio([SIN_CLIP, CON_CLIP_S, CON_CLIP_N], value=SIN_CLIP, label="Detector",
+                        info="Cambia de modo para comparar la misma foto. YOLO11s con CLIP usa los cortes de validación para fuego y humo.")
     return gr.Checkbox(value=False, label="Verificar el humo (descartar nubes y niebla)",
                        info="Revisa cada caja de humo con medidas de visión clásica y con CLIP. La primera vez descarga el modelo CLIP.")
 
@@ -190,8 +218,17 @@ def crear_demo():
     publicados = (CARPETA / "modelos.json").is_file()
     modelos = modelos_demo() if publicados else {}
 
-    def predecir(imagen, umbral, verificar=False):
-        # Usamos el verificador únicamente con el detector con el que lo entrenamos.
+    def predecir(imagen, umbral, modo=SIN_CLIP):
+        if publicados and modo == CON_CLIP_S:
+            if imagen is None:
+                raise gr.Error("Sube una imagen o selecciona uno de los ejemplos.")
+            original = a_rgb(imagen)
+            entrada = original.copy()
+            entrada.thumbnail((config["lado_preparado"],) * 2, Image.Resampling.LANCZOS)
+            candidatas = inferir(entrada, config_clip_s()["propuestas"], modelos["principal"]["pesos"])
+            revisadas = capa_clip_s().puntuar(entrada, candidatas) if candidatas else []
+            return presentar_fusion(original, revisadas)
+        verificar = modo is True or modo == CON_CLIP_N
         modelo = modelos.get("con_filtro" if verificar else "principal")
         return detectar(imagen, umbral, verificar, modelo)
 
@@ -216,7 +253,9 @@ def crear_demo():
         tabla = gr.Dataframe(value=detecciones, headers=COLUMNAS, datatype=["str"] + ["number"]*5,
                              label="Coordenadas de YOLO en píxeles de la imagen original", interactive=False)
         boton.click(predecir, [entrada, umbral, verificar], [salida, estado, tabla], api_name="detectar", concurrency_limit=1)
-        verificar.change(predecir, [entrada, umbral, verificar], [salida, estado, tabla], concurrency_limit=1, api_visibility="private")
+        verificar.change(lambda modo: gr.update(interactive=modo != CON_CLIP_S), verificar, umbral,
+                         queue=False, api_visibility="private").then(
+            predecir, [entrada, umbral, verificar], [salida, estado, tabla], concurrency_limit=1, api_visibility="private")
         # Limpiamos la predicción anterior cuando el usuario cambia la foto o el umbral.
         gr.on(triggers=[entrada.input, umbral.input], fn=lambda: (None, "Pulsa **Detectar fuego y humo** para actualizar el resultado.", []),
               inputs=[], outputs=[salida, estado, tabla], queue=False, api_visibility="private")
@@ -226,7 +265,7 @@ def crear_demo():
         if publicados:
             fotos[1] = {**fotos[1], "titulo": "Humo lejano"}
             fotos.insert(1, {"archivo": "ejemplos/humo_pyro.jpg", "titulo": "Ejemplo de humo"})
-        ejemplos = [[str(CARPETA / e["archivo"]), config["confianza"], False] for e in fotos]
+        ejemplos = [[str(CARPETA / e["archivo"]), config["confianza"], SIN_CLIP if publicados else False] for e in fotos]
         gr.Examples(examples=ejemplos, inputs=[entrada, umbral, verificar], outputs=[salida, estado, tabla],
                     fn=predecir, run_on_click=True, cache_examples=False, preload=False,
                     example_labels=[e["titulo"] for e in fotos], label="Ejemplos")

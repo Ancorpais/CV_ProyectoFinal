@@ -26,14 +26,20 @@ async function cargar() {
     return clip;
 }
 
-export async function probabilidades(pixeles, ancho, alto) {
-    // Probabilidad de cada frase para un recorte, como clip_recortes() en Python.
-    const [procesador, modelo, frases] = await cargar();
+export async function vectorVisual(pixeles, ancho, alto) {
+    // Reutilizamos el mismo encoder visual para las dos variantes que consultan CLIP.
+    const [procesador, modelo] = await cargar();
     const imagen = new RawImage(new Uint8ClampedArray(pixeles), ancho, alto, 3);
     const { image_embeds } = await modelo(await procesador(imagen));
     const vector = Array.from(image_embeds.data);
     const norma = Math.hypot(...vector);
-    const logits = frases.vectores.map(fila => frases.escala * fila.reduce((s, v, i) => s + v * vector[i] / norma, 0));
+    return vector.map(v => v / norma);
+}
+
+export async function probabilidades(pixeles, ancho, alto) {
+    const [, , frases] = await cargar();
+    const vector = await vectorVisual(pixeles, ancho, alto);
+    const logits = frases.vectores.map(fila => frases.escala * fila.reduce((s, v, i) => s + v * vector[i], 0));
     const maximo = Math.max(...logits);
     const exps = logits.map(l => Math.exp(l - maximo));
     const suma = exps.reduce((a, b) => a + b, 0);

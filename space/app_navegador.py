@@ -13,7 +13,9 @@ from PIL import Image, UnidentifiedImageError
 from pyodide.ffi import to_js
 
 import verificacion
-from app import COLUMNAS, a_rgb, casilla_verificar, configuracion, controles_florence, modelos_demo, nota_verificacion, presentar, verificar_humo
+from app import (COLUMNAS, SIN_CLIP, CON_CLIP_S, CON_CLIP_N, a_rgb, casilla_verificar, config_clip_s,
+                 configuracion, controles_florence, modelos_demo, nota_verificacion, presentar,
+                 presentar_fusion, verificar_humo)
 
 
 CARPETA = Path(__file__).resolve().parent
@@ -71,8 +73,14 @@ async def inferir(foto, umbral, archivo):
     try:
         # Recuperamos las cajas del modelo y deshacemos el relleno.
         filas = np.asarray(salida.data.to_py()).reshape(-1, 6)
-        return [(int(clase), float(confianza), (x1-x)/ancho, (y1-y)/alto, (x2-x)/ancho, (y2-y)/alto)
-                for x1, y1, x2, y2, confianza, clase in filas if confianza > float(umbral)]
+        cajas = []
+        for x1, y1, x2, y2, confianza, clase in filas:
+            if confianza > float(umbral):
+                izquierda, arriba, derecha, abajo = np.clip(
+                    [(x1-x)/ancho, (y1-y)/alto, (x2-x)/ancho, (y2-y)/alto], 0, 1)
+                if derecha > izquierda and abajo > arriba:
+                    cajas.append((int(clase), float(confianza), izquierda, arriba, derecha, abajo))
+        return cajas
     finally:
         tensor.dispose()
         salida.dispose()
@@ -92,14 +100,37 @@ async def clip_recortes(original, cajas):
     return salida
 
 
-async def detectar(imagen, umbral, verificar=False):
+async def revisar_clip_s(entrada, cajas):
+    if not cajas:
+        return []
+    importar = js.Function.new("url", "return import(url)")
+    modulo = await importar((CARPETA / "url_clip.txt").read_text().strip())
+    datos = config_clip_s()
+    textos = np.asarray(datos["vectores"], dtype=np.float32)
+    grupos = np.asarray(datos["grupos"])
+    salida = []
+    for clase, confianza, *xy in cajas:
+        # Revisamos el mismo recorte con contexto que usamos en la evaluación de YOLO11s.
+        with entrada.crop(verificacion.ventana_recorte(xy, *entrada.size)) as recorte:
+            visual = (await modulo.vectorVisual(to_js(recorte.tobytes()), recorte.width, recorte.height)).to_py()
+        afinidades = textos @ (np.asarray(visual, dtype=np.float32) * datos["escala"])
+        puntuacion = verificacion.fusionar_clip_yolo11s(clase, confianza, afinidades, grupos)
+        salida.append((clase, puntuacion, *xy))
+    return salida
+
+
+async def detectar(imagen, umbral, modo=SIN_CLIP):
     if imagen is None:
         raise gr.Error("Sube una fotografía o elige uno de los dos ejemplos.")
     config = configuracion()
     original = a_rgb(imagen)
     entrada = original.copy()
     entrada.thumbnail((config["lado_preparado"],) * 2, Image.Resampling.LANCZOS)
+    verificar = modo == CON_CLIP_N
     modelo = modelos_demo()["con_filtro" if verificar else "principal"]
+    if modo == CON_CLIP_S:
+        candidatas = await inferir(entrada, config_clip_s()["propuestas"], modelo["onnx"])
+        return presentar_fusion(original, await revisar_clip_s(entrada, candidatas))
     cajas = await inferir(entrada, umbral, modelo["onnx"])
     nota = ""
     if verificar:
@@ -139,13 +170,13 @@ def elegir_foto(ruta, actual):
     return ruta, "", ""
 
 
-async def analizar_archivo(archivo, umbral, verificar=False):
+async def analizar_archivo(archivo, umbral, modo=SIN_CLIP):
     try:
         with Image.open(archivo) as imagen:
             foto = a_rgb(imagen)
     except (UnidentifiedImageError, OSError):
         raise gr.Error(AVISO_FORMATO.format(extension=Path(archivo).suffix.lower() or "sin extensión"))
-    anotada, resumen, filas = await detectar(foto, umbral, verificar)
+    anotada, resumen, filas = await detectar(foto, umbral, modo)
     return figura(foto, "Fotografía original"), figura(anotada, "Detecciones del modelo"), resumen, filas
 
 
@@ -211,7 +242,8 @@ with gr.Blocks(title="Detección de fuego y humo", theme=tema, css=estilo) as de
                  outputs=[anotada, estado, tabla], queue=False)
     # Al soltar el deslizador recalculamos las cajas sin obligar a pulsar el botón.
     umbral.release(analizar_archivo, entradas, salidas)
-    verificar.change(analizar_archivo, entradas, salidas)
+    verificar.change(lambda modo: gr.update(interactive=modo != CON_CLIP_S), verificar, umbral,
+                     queue=False).then(analizar_archivo, entradas, salidas)
     gr.Markdown(f"Evaluamos YOLO11s en {config['imagenes_test']} imágenes de test y obtuvimos una mAP50–95 de {modelos_demo()['principal']['map_test']:.3f}. "
                 "Una imagen sin cajas también puede contener un incendio. "
                 "[Ver el notebook ejecutado en GitHub](https://github.com/Ancorpais/CV_ProyectoFinal/blob/main/Deteccion_fuego_y_humo_ejecucion.ipynb)")

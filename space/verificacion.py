@@ -249,6 +249,15 @@ def _textos_grupos():
             [g for g, lista in FRASES.items() for _ in lista])
 
 
+def fusionar_clip_yolo11s(clase, confianza, afinidades, grupos):
+    # Combinamos la confianza de YOLO con la diferencia entre la mejor frase propia y la mejor alternativa.
+    propia = grupos == ("fuego", "humo")[clase]
+    margen = float(afinidades[propia].max() - afinidades[~propia].max())
+    p = np.clip(confianza, 1e-7, 1 - 1e-7)
+    logit = np.log(p / (1 - p)) + 0.5 * margen
+    return float(np.exp(-np.logaddexp(0, -logit)))
+
+
 def validar_frases(datos):
     """Comprueba la estructura y la referencia del JSON sin modificar sus valores."""
     if not isinstance(datos, dict) or datos.get("modelo") != CLIP or datos.get("revision") != REV_CLIP:
@@ -273,8 +282,8 @@ def cargar_frases():
     return validar_frases(json.loads(ARCHIVO_FRASES.read_text(encoding="utf-8")))
 
 
-@lru_cache(maxsize=1)
-def cargar_clip():
+@lru_cache(maxsize=2)
+def cargar_clip(dispositivo="cpu"):
     from transformers import CLIPModel, CLIPProcessor
 
     procesador = CLIPProcessor.from_pretrained(CLIP, revision=REV_CLIP, cache_dir=CACHE, trust_remote_code=False)
@@ -283,7 +292,7 @@ def cargar_clip():
         CLIP, revision=REV_CLIP, cache_dir=CACHE, use_safetensors=False, weights_only=True,
         trust_remote_code=False
     ).eval()
-    return modelo, procesador
+    return modelo.to(dispositivo), procesador
 
 
 def _normalizar_embeddings(vectores, cantidad):

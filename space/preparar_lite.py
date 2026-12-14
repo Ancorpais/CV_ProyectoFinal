@@ -24,7 +24,7 @@ SITIO = CARPETA / "sitio"
 ARCHIVOS = (
     "index.html", "app.py", "app_navegador.py", "verificacion.py",
     "verificador.json", "florence_web.mjs", "clip_web.mjs",
-    "clip_frases.json", "config.json", "modelos.json", "verificador_yolo11n.json",
+    "clip_frases.json", "clip_yolo11s.json", "config.json", "modelos.json", "verificador_yolo11n.json",
     "yolo11s_512.onnx", "yolo11n_512.onnx", "ejemplos/humo_pyro.jpg",
 )
 EJEMPLOS = ("ejemplos/ejemplo_1.jpg", "ejemplos/ejemplo_2.jpg")
@@ -61,7 +61,7 @@ def comprobar_proyecto(carpeta):
                 raise ValueError(f"{nombre} es un puntero Git LFS, no el modelo exportado.")
 
     # Comprobamos la sintaxis de los JSON sin modificar sus valores.
-    for nombre in ("config.json", "verificador.json", "clip_frases.json"):
+    for nombre in ("config.json", "verificador.json", "clip_frases.json", "clip_yolo11s.json"):
         datos = json.loads((carpeta / nombre).read_text(encoding="utf-8"))
         if not isinstance(datos, dict):
             raise ValueError(f"{nombre} debe contener un objeto JSON.")
